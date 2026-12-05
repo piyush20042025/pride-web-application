@@ -1,0 +1,58 @@
+﻿# Environment variables and secrets
+**/.env
+**/.env.*
+!**/.env.example
+**/.jwt_secret
+**/*secret*
+**/*credentials*
+**/*service-account*
+
+# Private keys and certificates
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Databases
+*.db
+*.sqlite
+*.sqlite3
+*.db-journal
+
+# Logs
+*.log
+logs/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+
+# Node
+node_modules/
+dist/
+build/
+
+# IDE and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Temporary files
+*.tmp
+*.bak
+
+# User uploaded files and private documents
+backend/uploads/*
+!backend/uploads/.keep
+backend/documents/*
+!backend/documents/.keep
+
+# User uploaded files and private documents
+backend/uploads/*
+!backend/uploads/.keep
+backend/documents/*
+!backend/documents/.keep

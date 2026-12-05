@@ -1,0 +1,45 @@
+{
+  "version": "6.2",
+  "screens": [
+    {
+      "id": "DATE",
+      "title": "Pickup date",
+      "terminal": true,
+      "success": true,
+      "data": {
+        "min_date": {
+          "type": "string",
+          "__example__": "2026-11-28"
+        },
+        "max_date": {
+          "type": "string",
+          "__example__": "2026-12-11"
+        }
+      },
+      "layout": {
+        "type": "SingleColumnLayout",
+        "children": [
+          {
+            "type": "CalendarPicker",
+            "name": "date",
+            "label": "Pickup date",
+            "mode": "single",
+            "required": true,
+            "min-date": "${data.min_date}",
+            "max-date": "${data.max_date}"
+          },
+          {
+            "type": "Footer",
+            "label": "Continue",
+            "on-click-action": {
+              "name": "complete",
+              "payload": {
+                "date": "${form.date}"
+              }
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,1130 @@
+[
+ {
+  "group": "Sign-in and profile",
+  "method": "POST",
+  "path": "/api/login",
+  "who": "Open",
+  "what": "Sign in; returns access and refresh tokens",
+  "new": false
+ },
+ {
+  "group": "Sign-in and profile",
+  "method": "POST",
+  "path": "/api/auth/refresh",
+  "who": "Open",
+  "what": "Swap a refresh token for a new access token",
+  "new": true
+ },
+ {
+  "group": "Sign-in and profile",
+  "method": "POST",
+  "path": "/api/auth/logout",
+  "who": "Anyone signed in",
+  "what": "Sign out: cancels this sign-in's tokens",
+  "new": true
+ },
+ {
+  "group": "Sign-in and profile",
+  "method": "GET",
+  "path": "/api/auth/sessions",
+  "who": "Anyone signed in",
+  "what": "My sign-ins that are still open",
+  "new": true
+ },
+ {
+  "group": "Sign-in and profile",
+  "method": "GET",
+  "path": "/api/me",
+  "who": "Anyone signed in",
+  "what": "The signed-in user, with their permissions",
+  "new": false
+ },
+ {
+  "group": "Sign-in and profile",
+  "method": "PATCH",
+  "path": "/api/me",
+  "who": "Anyone signed in",
+  "what": "Update my name, address and language",
+  "new": false
+ },
+ {
+  "group": "Sign-in and profile",
+  "method": "POST",
+  "path": "/api/me/photo",
+  "who": "Anyone signed in",
+  "what": "Change my profile photo",
+  "new": false
+ },
+ {
+  "group": "Sign-in and profile",
+  "method": "POST",
+  "path": "/api/me/password",
+  "who": "Anyone signed in",
+  "what": "Change my password; signs out my other devices",
+  "new": false
+ },
+ {
+  "group": "Reference data",
+  "method": "GET",
+  "path": "/api/meta",
+  "who": "Open",
+  "what": "Zones, waste types, partners, seasons, languages and other lists",
+  "new": false
+ },
+ {
+  "group": "Reference data",
+  "method": "GET",
+  "path": "/api/help",
+  "who": "Open",
+  "what": "Help articles for the mobile app",
+  "new": false
+ },
+ {
+  "group": "Dashboard",
+  "method": "GET",
+  "path": "/api/stats",
+  "who": "Central team (power user by permission)",
+  "what": "Dashboard numbers: requests, collected kg, turnaround, zones, ratings, WhatsApp use",
+  "new": false
+ },
+ {
+  "group": "Dashboard",
+  "method": "GET",
+  "path": "/api/events",
+  "who": "Central team (power user by permission)",
+  "what": "Latest activity across all requests",
+  "new": false
+ },
+ {
+  "group": "Pickup requests",
+  "method": "GET",
+  "path": "/api/requests",
+  "who": "Central team (power user by permission)",
+  "what": "Pickup requests, filtered by status, zone, partner or search",
+  "new": false
+ },
+ {
+  "group": "Pickup requests",
+  "method": "GET",
+  "path": "/api/requests/{rid}",
+  "who": "Central team (power user by permission)",
+  "what": "One request: household, items, routing, assignments, timeline, suggested partners",
+  "new": false
+ },
+ {
+  "group": "Pickup requests",
+  "method": "POST",
+  "path": "/api/requests/{rid}/route",
+  "who": "Central team (power user by permission)",
+  "what": "Send a request to a partner",
+  "new": false
+ },
+ {
+  "group": "Pickup requests",
+  "method": "POST",
+  "path": "/api/requests/{rid}/cancel",
+  "who": "Central team (power user by permission)",
+  "what": "Cancel a request with a reason; the household is told",
+  "new": false
+ },
+ {
+  "group": "Pickup requests",
+  "method": "GET",
+  "path": "/api/alerts",
+  "who": "Central team (power user by permission)",
+  "what": "Denials, late, unacknowledged and stalled pickups, OTP lockouts, far-away collections, low ratings",
+  "new": false
+ },
+ {
+  "group": "Pickup requests",
+  "method": "POST",
+  "path": "/api/alerts/{aid}/ack",
+  "who": "Central team (power user by permission)",
+  "what": "Mark an alert as seen",
+  "new": false
+ },
+ {
+  "group": "Pickup requests",
+  "method": "POST",
+  "path": "/api/requests/{rid}/otp",
+  "who": "Central team (power user by permission)",
+  "what": "Send the household a new OTP (the old one stops working)",
+  "new": false
+ },
+ {
+  "group": "Partners and collectors",
+  "method": "GET",
+  "path": "/api/partners",
+  "who": "Central team (power user by permission)",
+  "what": "Partners with zones, waste types and performance",
+  "new": false
+ },
+ {
+  "group": "Partners and collectors",
+  "method": "GET",
+  "path": "/api/partners/{pid}",
+  "who": "Central team (power user by permission)",
+  "what": "One partner: collectors, coordinators, denials",
+  "new": false
+ },
+ {
+  "group": "Partners and collectors",
+  "method": "GET",
+  "path": "/api/collectors",
+  "who": "Central team (power user by permission)",
+  "what": "Collectors with pickups, kg and ratings",
+  "new": false
+ },
+ {
+  "group": "Households",
+  "method": "GET",
+  "path": "/api/households",
+  "who": "Central team (power user by permission)",
+  "what": "Households, searchable (phones masked)",
+  "new": false
+ },
+ {
+  "group": "Households",
+  "method": "GET",
+  "path": "/api/households/{hid}",
+  "who": "Central team (power user by permission)",
+  "what": "One household: persona, requests, answers, queries, campaigns",
+  "new": false
+ },
+ {
+  "group": "Questionnaires",
+  "method": "GET",
+  "path": "/api/questions",
+  "who": "Central team (power user by permission)",
+  "what": "Question bank with targeting and translations",
+  "new": false
+ },
+ {
+  "group": "Questionnaires",
+  "method": "POST",
+  "path": "/api/questions",
+  "who": "Central team (power user by permission)",
+  "what": "Add a question (targeting and translations checked)",
+  "new": false
+ },
+ {
+  "group": "Questionnaires",
+  "method": "PUT",
+  "path": "/api/questions/{qid}",
+  "who": "Central team (power user by permission)",
+  "what": "Edit a question",
+  "new": false
+ },
+ {
+  "group": "Questionnaires",
+  "method": "GET",
+  "path": "/api/sets",
+  "who": "Central team (power user by permission)",
+  "what": "Question sets",
+  "new": false
+ },
+ {
+  "group": "Questionnaires",
+  "method": "POST",
+  "path": "/api/sets",
+  "who": "Central team (power user by permission)",
+  "what": "Create a question set",
+  "new": false
+ },
+ {
+  "group": "Questionnaires",
+  "method": "PUT",
+  "path": "/api/sets/{sid}",
+  "who": "Central team (power user by permission)",
+  "what": "Edit a question set",
+  "new": false
+ },
+ {
+  "group": "Questionnaires",
+  "method": "GET",
+  "path": "/api/sets/{sid}/preview",
+  "who": "Central team (power user by permission)",
+  "what": "Who a set would reach",
+  "new": false
+ },
+ {
+  "group": "Questionnaires",
+  "method": "POST",
+  "path": "/api/sets/{sid}/send",
+  "who": "Central team (power user by permission)",
+  "what": "Send a set on WhatsApp",
+  "new": false
+ },
+ {
+  "group": "Questionnaires",
+  "method": "GET",
+  "path": "/api/festivals",
+  "who": "Open",
+  "what": "Festival and event calendar",
+  "new": false
+ },
+ {
+  "group": "Questionnaires",
+  "method": "POST",
+  "path": "/api/festivals",
+  "who": "Central team (power user by permission)",
+  "what": "Add a festival or event",
+  "new": false
+ },
+ {
+  "group": "Questionnaires",
+  "method": "DELETE",
+  "path": "/api/festivals/{fid}",
+  "who": "Central team (power user by permission)",
+  "what": "Remove a festival",
+  "new": false
+ },
+ {
+  "group": "Questionnaires",
+  "method": "GET",
+  "path": "/api/personal/preview",
+  "who": "Central team (power user by permission)",
+  "what": "Personalised questions each household would get, from its persona",
+  "new": false
+ },
+ {
+  "group": "Questionnaires",
+  "method": "POST",
+  "path": "/api/personal/send",
+  "who": "Central team (power user by permission)",
+  "what": "Send the personalised questions",
+  "new": false
+ },
+ {
+  "group": "Questionnaires",
+  "method": "GET",
+  "path": "/api/personal/history",
+  "who": "Central team (power user by permission)",
+  "what": "Personalised sends so far",
+  "new": false
+ },
+ {
+  "group": "Questionnaires",
+  "method": "GET",
+  "path": "/api/responses",
+  "who": "Central team (power user by permission)",
+  "what": "Answers, filtered by question, gender, age, season",
+  "new": false
+ },
+ {
+  "group": "Households",
+  "method": "GET",
+  "path": "/api/queries",
+  "who": "Central team (power user by permission)",
+  "what": "Questions households asked on WhatsApp, by status",
+  "new": false
+ },
+ {
+  "group": "Households",
+  "method": "GET",
+  "path": "/api/queries/{qid}",
+  "who": "Central team (power user by permission)",
+  "what": "One query with replies and the household's persona",
+  "new": false
+ },
+ {
+  "group": "Households",
+  "method": "POST",
+  "path": "/api/queries/{qid}/reply",
+  "who": "Central team (power user by permission)",
+  "what": "Reply on WhatsApp; optionally close",
+  "new": false
+ },
+ {
+  "group": "Households",
+  "method": "POST",
+  "path": "/api/queries/{qid}/close",
+  "who": "Central team (power user by permission)",
+  "what": "Close a query without replying",
+  "new": false
+ },
+ {
+  "group": "Households",
+  "method": "GET",
+  "path": "/api/faqs",
+  "who": "Central team (power user by permission)",
+  "what": "Approved answers to insert in a reply",
+  "new": false
+ },
+ {
+  "group": "Pickup requests",
+  "method": "PUT",
+  "path": "/api/requests/{rid}/collected",
+  "who": "Central team (power user by permission)",
+  "what": "Correct collected weights (within 7 days)",
+  "new": false
+ },
+ {
+  "group": "Campaigns",
+  "method": "GET",
+  "path": "/api/campaigns",
+  "who": "Central team (power user by permission)",
+  "what": "Campaigns",
+  "new": false
+ },
+ {
+  "group": "Campaigns",
+  "method": "POST",
+  "path": "/api/campaigns",
+  "who": "Central team (power user by permission)",
+  "what": "Create a campaign for a season or festival",
+  "new": false
+ },
+ {
+  "group": "Campaigns",
+  "method": "GET",
+  "path": "/api/campaigns/{cid}",
+  "who": "Central team (power user by permission)",
+  "what": "One campaign: each person's planned questions, and who was left out and why",
+  "new": false
+ },
+ {
+  "group": "Campaigns",
+  "method": "PUT",
+  "path": "/api/campaigns/{cid}",
+  "who": "Central team (power user by permission)",
+  "what": "Edit a campaign",
+  "new": false
+ },
+ {
+  "group": "Campaigns",
+  "method": "POST",
+  "path": "/api/campaigns/{cid}/plan",
+  "who": "Central team (power user by permission)",
+  "what": "Re-plan each household's question sequence",
+  "new": false
+ },
+ {
+  "group": "Campaigns",
+  "method": "POST",
+  "path": "/api/campaigns/{cid}/launch",
+  "who": "Central team (power user by permission)",
+  "what": "Launch: questions go out at the set gap",
+  "new": false
+ },
+ {
+  "group": "Campaigns",
+  "method": "DELETE",
+  "path": "/api/campaigns/{cid}/people/{sid}",
+  "who": "Central team (power user by permission)",
+  "what": "Leave one person out",
+  "new": false
+ },
+ {
+  "group": "Campaigns",
+  "method": "DELETE",
+  "path": "/api/campaigns/{cid}/people/{sid}/questions/{qid}",
+  "who": "Central team (power user by permission)",
+  "what": "Drop one question from a person's sequence",
+  "new": false
+ },
+ {
+  "group": "Campaigns",
+  "method": "POST",
+  "path": "/api/campaigns/{cid}/people/{sid}/questions/{qid}/swap",
+  "who": "Central team (power user by permission)",
+  "what": "Swap a question for the next best one",
+  "new": false
+ },
+ {
+  "group": "Document library",
+  "method": "GET",
+  "path": "/api/documents",
+  "who": "Central team (power user by permission)",
+  "what": "Document library (draft, published, deleted)",
+  "new": false
+ },
+ {
+  "group": "Document library",
+  "method": "POST",
+  "path": "/api/documents",
+  "who": "Central team (power user by permission)",
+  "what": "Upload a document (no video or audio; 25 MB)",
+  "new": false
+ },
+ {
+  "group": "Document library",
+  "method": "GET",
+  "path": "/api/documents/ai-ready",
+  "who": "Central team (power user by permission)",
+  "what": "Published documents for the AI step",
+  "new": false
+ },
+ {
+  "group": "Document library",
+  "method": "GET",
+  "path": "/api/documents/{did}",
+  "who": "Central team (power user by permission)",
+  "what": "One document with versions and history",
+  "new": false
+ },
+ {
+  "group": "Document library",
+  "method": "PUT",
+  "path": "/api/documents/{did}",
+  "who": "Central team (power user by permission)",
+  "what": "Edit title and description",
+  "new": false
+ },
+ {
+  "group": "Document library",
+  "method": "POST",
+  "path": "/api/documents/{did}/file",
+  "who": "Central team (power user by permission)",
+  "what": "Upload a new version",
+  "new": false
+ },
+ {
+  "group": "Document library",
+  "method": "POST",
+  "path": "/api/documents/{did}/status",
+  "who": "Central team (power user by permission)",
+  "what": "Publish or return to draft",
+  "new": false
+ },
+ {
+  "group": "Document library",
+  "method": "DELETE",
+  "path": "/api/documents/{did}",
+  "who": "Central team (power user by permission)",
+  "what": "Delete (recoverable)",
+  "new": false
+ },
+ {
+  "group": "Document library",
+  "method": "POST",
+  "path": "/api/documents/{did}/restore",
+  "who": "Central team (power user by permission)",
+  "what": "Restore a deleted document",
+  "new": false
+ },
+ {
+  "group": "Document library",
+  "method": "GET",
+  "path": "/api/documents/{did}/download",
+  "who": "Central team (power user by permission)",
+  "what": "Download a version",
+  "new": false
+ },
+ {
+  "group": "Agency app",
+  "method": "GET",
+  "path": "/api/partner/summary",
+  "who": "Agency",
+  "what": "Home screen numbers for the agency",
+  "new": false
+ },
+ {
+  "group": "Agency app",
+  "method": "GET",
+  "path": "/api/partner/requests",
+  "who": "Agency",
+  "what": "My agency's requests: new, open, done",
+  "new": false
+ },
+ {
+  "group": "Agency app",
+  "method": "GET",
+  "path": "/api/partner/requests/{rid}",
+  "who": "Agency",
+  "what": "One request with the household's full phone and address",
+  "new": false
+ },
+ {
+  "group": "Agency app",
+  "method": "POST",
+  "path": "/api/partner/requests/{rid}/deny",
+  "who": "Agency",
+  "what": "Deny with a reason; the central team is alerted",
+  "new": false
+ },
+ {
+  "group": "Agency app",
+  "method": "POST",
+  "path": "/api/partner/requests/{rid}/assign",
+  "who": "Agency",
+  "what": "Assign a collector and time; the collector gets an app notification and WhatsApp",
+  "new": false
+ },
+ {
+  "group": "Agency app",
+  "method": "POST",
+  "path": "/api/partner/requests/{rid}/collected",
+  "who": "Agency",
+  "what": "Record weights per waste type (and a photo)",
+  "new": false
+ },
+ {
+  "group": "Agency app",
+  "method": "POST",
+  "path": "/api/partner/requests/{rid}/otp",
+  "who": "Agency",
+  "what": "Send the household a new OTP",
+  "new": false
+ },
+ {
+  "group": "Agency app",
+  "method": "PUT",
+  "path": "/api/partner/requests/{rid}/collected",
+  "who": "Agency",
+  "what": "Correct weights within 7 days",
+  "new": false
+ },
+ {
+  "group": "Agency app",
+  "method": "POST",
+  "path": "/api/partner/requests/{rid}/photo",
+  "who": "Agency",
+  "what": "Upload the pickup photo (10 MB)",
+  "new": false
+ },
+ {
+  "group": "Agency app",
+  "method": "POST",
+  "path": "/api/partner/requests/{rid}/missed",
+  "who": "Agency",
+  "what": "Collector missed the visit; household and collector told on WhatsApp",
+  "new": false
+ },
+ {
+  "group": "Agency app",
+  "method": "GET",
+  "path": "/api/partner/collectors",
+  "who": "Agency",
+  "what": "My collectors with stats",
+  "new": false
+ },
+ {
+  "group": "Agency app",
+  "method": "POST",
+  "path": "/api/partner/collectors",
+  "who": "Agency",
+  "what": "Register a collector, with an app user name and password",
+  "new": false
+ },
+ {
+  "group": "Agency app",
+  "method": "POST",
+  "path": "/api/partner/collectors/{cid}/password",
+  "who": "Agency",
+  "what": "Set a new app password for one of my collectors",
+  "new": false
+ },
+ {
+  "group": "Agency app",
+  "method": "GET",
+  "path": "/api/partner/collectors/{cid}",
+  "who": "Agency",
+  "what": "One collector with pickup history",
+  "new": false
+ },
+ {
+  "group": "WhatsApp simulator",
+  "method": "GET",
+  "path": "/api/wa/households",
+  "who": "Open (demo only)",
+  "what": "Simulator: households to chat as",
+  "new": false
+ },
+ {
+  "group": "WhatsApp simulator",
+  "method": "POST",
+  "path": "/api/wa/start",
+  "who": "Open (demo only)",
+  "what": "Simulator: start a chat from a phone number",
+  "new": false
+ },
+ {
+  "group": "WhatsApp simulator",
+  "method": "GET",
+  "path": "/api/wa/messages",
+  "who": "Open (demo only)",
+  "what": "Simulator: a household's chat",
+  "new": false
+ },
+ {
+  "group": "WhatsApp simulator",
+  "method": "POST",
+  "path": "/api/wa/send",
+  "who": "Open (demo only)",
+  "what": "Simulator: send a message as the household",
+  "new": false
+ },
+ {
+  "group": "Reference data",
+  "method": "GET",
+  "path": "/api/health",
+  "who": "Open",
+  "what": "Is the API up",
+  "new": false
+ },
+ {
+  "group": "Master data",
+  "method": "GET",
+  "path": "/api/zones",
+  "who": "Central team (power user by permission)",
+  "what": "Zones with households, requests and partners",
+  "new": true
+ },
+ {
+  "group": "Master data",
+  "method": "POST",
+  "path": "/api/zones",
+  "who": "Central team (power user by permission)",
+  "what": "Add a zone",
+  "new": true
+ },
+ {
+  "group": "Master data",
+  "method": "PUT",
+  "path": "/api/zones/{zid}",
+  "who": "Central team (power user by permission)",
+  "what": "Rename a zone or move its map point",
+  "new": true
+ },
+ {
+  "group": "Master data",
+  "method": "GET",
+  "path": "/api/materials",
+  "who": "Central team (power user by permission)",
+  "what": "Waste types and their rates",
+  "new": true
+ },
+ {
+  "group": "Master data",
+  "method": "POST",
+  "path": "/api/materials",
+  "who": "Central team (power user by permission)",
+  "what": "Add a waste type",
+  "new": true
+ },
+ {
+  "group": "Master data",
+  "method": "PUT",
+  "path": "/api/materials/{mid}",
+  "who": "Central team (power user by permission)",
+  "what": "Rename a waste type or set this month's rate",
+  "new": true
+ },
+ {
+  "group": "Master data",
+  "method": "POST",
+  "path": "/api/partners",
+  "who": "Central team (power user by permission)",
+  "what": "Add a partner (DWCC, SHG or collective)",
+  "new": true
+ },
+ {
+  "group": "Master data",
+  "method": "PUT",
+  "path": "/api/partners/{pid}",
+  "who": "Central team (power user by permission)",
+  "what": "Edit a partner's details, zones and waste types",
+  "new": true
+ },
+ {
+  "group": "Master data",
+  "method": "POST",
+  "path": "/api/collectors",
+  "who": "Central team (power user by permission)",
+  "what": "Register a collector under a partner",
+  "new": true
+ },
+ {
+  "group": "Master data",
+  "method": "PUT",
+  "path": "/api/collectors/{cid}",
+  "who": "Central team (power user by permission)",
+  "what": "Edit a collector, or switch them off",
+  "new": true
+ },
+ {
+  "group": "Agency app",
+  "method": "PUT",
+  "path": "/api/partner/collectors/{cid}",
+  "who": "Agency",
+  "what": "Edit one of my collectors, or switch them off",
+  "new": true
+ },
+ {
+  "group": "Users and sign-ins",
+  "method": "GET",
+  "path": "/api/users",
+  "who": "Central team (power user by permission)",
+  "what": "Everyone who can sign in",
+  "new": true
+ },
+ {
+  "group": "Users and sign-ins",
+  "method": "GET",
+  "path": "/api/users/{uid}",
+  "who": "Central team (power user by permission)",
+  "what": "A user with open sign-ins and recent sign-in places",
+  "new": true
+ },
+ {
+  "group": "Users and sign-ins",
+  "method": "POST",
+  "path": "/api/users",
+  "who": "Central team (power user by permission)",
+  "what": "Add an account: super admin, power user, agency or collector",
+  "new": true
+ },
+ {
+  "group": "Users and sign-ins",
+  "method": "PUT",
+  "path": "/api/users/{uid}",
+  "who": "Central team (power user by permission)",
+  "what": "Edit an account, or switch it off (signs it out)",
+  "new": true
+ },
+ {
+  "group": "Users and sign-ins",
+  "method": "POST",
+  "path": "/api/users/{uid}/password",
+  "who": "Central team (power user by permission)",
+  "what": "Set a new password; signs the user out everywhere",
+  "new": true
+ },
+ {
+  "group": "Users and sign-ins",
+  "method": "POST",
+  "path": "/api/users/{uid}/sign-out",
+  "who": "Central team (power user by permission)",
+  "what": "Sign a user out on every device",
+  "new": true
+ },
+ {
+  "group": "Master data",
+  "method": "POST",
+  "path": "/api/help",
+  "who": "Central team (power user by permission)",
+  "what": "Add a help article to the partner app",
+  "new": true
+ },
+ {
+  "group": "Master data",
+  "method": "PUT",
+  "path": "/api/help/{hid}",
+  "who": "Central team (power user by permission)",
+  "what": "Edit a help article",
+  "new": true
+ },
+ {
+  "group": "Master data",
+  "method": "DELETE",
+  "path": "/api/help/{hid}",
+  "who": "Central team (power user by permission)",
+  "what": "Remove a help article",
+  "new": true
+ },
+ {
+  "group": "Households",
+  "method": "PUT",
+  "path": "/api/households/{hid}",
+  "who": "Central team (power user by permission)",
+  "what": "Correct a household's profile or stop questions",
+  "new": true
+ },
+ {
+  "group": "Households",
+  "method": "GET",
+  "path": "/api/households/{hid}/messages",
+  "who": "Central team (power user by permission)",
+  "what": "A household's WhatsApp conversation",
+  "new": true
+ },
+ {
+  "group": "Households",
+  "method": "POST",
+  "path": "/api/households/{hid}/erase",
+  "who": "Central team (power user by permission)",
+  "what": "Erase a household's personal data (DPDP request)",
+  "new": true
+ },
+ {
+  "group": "Reports (ECharts)",
+  "method": "GET",
+  "path": "/api/reports/requests",
+  "who": "Central team; agency sees own data",
+  "what": "Requests, collections and kg per day, week or month",
+  "new": true
+ },
+ {
+  "group": "Reports (ECharts)",
+  "method": "GET",
+  "path": "/api/reports/materials",
+  "who": "Central team; agency sees own data",
+  "what": "Kg (or ₹ value) collected per waste type over time",
+  "new": true
+ },
+ {
+  "group": "Reports (ECharts)",
+  "method": "GET",
+  "path": "/api/reports/partners",
+  "who": "Central team",
+  "what": "Partner performance: denials, speed, ratings",
+  "new": true
+ },
+ {
+  "group": "Reports (ECharts)",
+  "method": "GET",
+  "path": "/api/reports/collectors",
+  "who": "Central team; agency sees own data",
+  "what": "Pickups, kg and ratings per collector",
+  "new": true
+ },
+ {
+  "group": "Reports (ECharts)",
+  "method": "GET",
+  "path": "/api/reports/zones",
+  "who": "Central team",
+  "what": "Requests, pending and kg per zone, with map points",
+  "new": true
+ },
+ {
+  "group": "Reports (ECharts)",
+  "method": "GET",
+  "path": "/api/reports/turnaround",
+  "who": "Central team; agency sees own data",
+  "what": "How long collection took (72-hour target)",
+  "new": true
+ },
+ {
+  "group": "Reports (ECharts)",
+  "method": "GET",
+  "path": "/api/reports/ratings",
+  "who": "Central team; agency sees own data",
+  "what": "How households scored punctuality and behaviour (1–5)",
+  "new": true
+ },
+ {
+  "group": "Reports (ECharts)",
+  "method": "GET",
+  "path": "/api/reports/engagement",
+  "who": "Central team",
+  "what": "WhatsApp use, questions answered and queries over time",
+  "new": true
+ },
+ {
+  "group": "Reports (ECharts)",
+  "method": "GET",
+  "path": "/api/exports/{name}.csv",
+  "who": "Central team",
+  "what": "Download requests, weights, households, answers, queries, collectors or partners as CSV",
+  "new": true
+ },
+ {
+  "group": "Logs",
+  "method": "GET",
+  "path": "/api/audit",
+  "who": "Central team",
+  "what": "Audit trail: who did what, with filters and paging",
+  "new": true
+ },
+ {
+  "group": "Logs",
+  "method": "GET",
+  "path": "/api/notifications",
+  "who": "Central team",
+  "what": "Every WhatsApp and app message sent, with delivery status",
+  "new": true
+ },
+ {
+  "group": "WhatsApp webhook",
+  "method": "GET",
+  "path": "/api/webhooks/whatsapp",
+  "who": "Meta (signed)",
+  "what": "Meta's one-time check when the webhook is registered",
+  "new": true
+ },
+ {
+  "group": "WhatsApp webhook",
+  "method": "POST",
+  "path": "/api/webhooks/whatsapp",
+  "who": "Meta (signed)",
+  "what": "Incoming WhatsApp messages from Meta (signed)",
+  "new": true
+ },
+ {
+  "group": "Road routes and map",
+  "method": "GET",
+  "path": "/api/routing/{path:path}",
+  "who": "Open (road routes and map file)",
+  "what": "Passed to the routing service: service health and the Bengaluru map file",
+  "new": false
+ },
+ {
+  "group": "Road routes and map",
+  "method": "POST",
+  "path": "/api/routing/{path:path}",
+  "who": "Open (road routes and map file)",
+  "what": "Passed to the routing service: shortest road route, distance matrix, GPS trail matching",
+  "new": false
+ },
+ {
+  "group": "Collector app",
+  "method": "GET",
+  "path": "/api/collector/summary",
+  "who": "Waste collector",
+  "what": "My counts, ratings and the app's settings",
+  "new": false
+ },
+ {
+  "group": "Collector app",
+  "method": "GET",
+  "path": "/api/collector/pickups",
+  "who": "Waste collector",
+  "what": "My pickups: new (to acknowledge), open (all not yet collected) or done",
+  "new": false
+ },
+ {
+  "group": "Collector app",
+  "method": "GET",
+  "path": "/api/collector/pickups/{rid}",
+  "who": "Waste collector",
+  "what": "One of my pickups",
+  "new": false
+ },
+ {
+  "group": "Collector app",
+  "method": "POST",
+  "path": "/api/collector/pickups/{rid}/acknowledge",
+  "who": "Waste collector",
+  "what": "\"I'll collect this\": the household gets my name and an OTP on WhatsApp",
+  "new": false
+ },
+ {
+  "group": "Collector app",
+  "method": "POST",
+  "path": "/api/collector/pickups/{rid}/decline",
+  "who": "Waste collector",
+  "what": "\"I can't go\": the pickup returns to my agency",
+  "new": false
+ },
+ {
+  "group": "Collector app",
+  "method": "POST",
+  "path": "/api/collector/pickups/{rid}/start",
+  "who": "Waste collector",
+  "what": "Start the journey: the household is told, and my location is shared until I finish",
+  "new": false
+ },
+ {
+  "group": "Collector app",
+  "method": "POST",
+  "path": "/api/collector/pickups/{rid}/location",
+  "who": "Waste collector",
+  "what": "My location during the trip (one point, or several saved while offline)",
+  "new": false
+ },
+ {
+  "group": "Collector app",
+  "method": "POST",
+  "path": "/api/collector/pickups/{rid}/arrived",
+  "who": "Waste collector",
+  "what": "\"I've arrived\" at the household",
+  "new": false
+ },
+ {
+  "group": "Collector app",
+  "method": "POST",
+  "path": "/api/collector/pickups/{rid}/otp",
+  "who": "Waste collector",
+  "what": "Check the OTP the household gave; the collection form opens only when it is right",
+  "new": false
+ },
+ {
+  "group": "Collector app",
+  "method": "POST",
+  "path": "/api/collector/pickups/{rid}/collected",
+  "who": "Waste collector",
+  "what": "Record what was collected, by waste type in kg (after the OTP)",
+  "new": false
+ },
+ {
+  "group": "Collector app",
+  "method": "POST",
+  "path": "/api/collector/pickups/{rid}/photo",
+  "who": "Waste collector",
+  "what": "Add an optional photo of the collected waste",
+  "new": false
+ },
+ {
+  "group": "Notifications",
+  "method": "GET",
+  "path": "/api/me/notifications",
+  "who": "Anyone signed in",
+  "what": "My app notifications; `after` returns only newer ones",
+  "new": false
+ },
+ {
+  "group": "Notifications",
+  "method": "POST",
+  "path": "/api/me/notifications/read",
+  "who": "Anyone signed in",
+  "what": "Mark my notifications as read",
+  "new": false
+ },
+ {
+  "group": "Live map",
+  "method": "GET",
+  "path": "/api/live",
+  "who": "Central team (power user by permission)",
+  "what": "Collectors on a trip now, and every open pickup with its step",
+  "new": false
+ },
+ {
+  "group": "Roles and permissions",
+  "method": "GET",
+  "path": "/api/roles",
+  "who": "Super admin",
+  "what": "The four roles and what a power user may do in each module",
+  "new": false
+ },
+ {
+  "group": "Roles and permissions",
+  "method": "PUT",
+  "path": "/api/roles/power",
+  "who": "Super admin",
+  "what": "Set the power user's level in each module",
+  "new": false
+ },
+ {
+  "group": "Settings",
+  "method": "GET",
+  "path": "/api/settings",
+  "who": "Central team (power user by permission)",
+  "what": "OTP, acknowledgement and tracking settings",
+  "new": false
+ },
+ {
+  "group": "Settings",
+  "method": "PUT",
+  "path": "/api/settings",
+  "who": "Central team (power user by permission)",
+  "what": "Change settings",
+  "new": false
+ },
+ {
+  "group": "Activity log",
+  "method": "GET",
+  "path": "/api/activity",
+  "who": "Super admin",
+  "what": "Who did what, when, from which app and IP address",
+  "new": false
+ },
+ {
+  "group": "Activity log",
+  "method": "GET",
+  "path": "/api/activity.csv",
+  "who": "Super admin",
+  "what": "The filtered activity log as a CSV file (the export is itself logged)",
+  "new": false
+ }
+]

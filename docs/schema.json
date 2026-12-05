@@ -1,0 +1,2818 @@
+{
+ "app_setting": [
+  {
+   "name": "name",
+   "type": "VARCHAR(40)",
+   "pk": true,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "value",
+   "type": "VARCHAR(255)",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  }
+ ],
+ "document": [
+  {
+   "name": "id",
+   "type": "INTEGER",
+   "pk": true,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "title",
+   "type": "VARCHAR(200)",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "description",
+   "type": "TEXT",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "status",
+   "type": "VARCHAR(12)",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "filename",
+   "type": "VARCHAR(255)",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "mime",
+   "type": "VARCHAR(120)",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "size",
+   "type": "INTEGER",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "sha256",
+   "type": "VARCHAR(64)",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "stored_name",
+   "type": "VARCHAR(80)",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "version",
+   "type": "INTEGER",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "created_by",
+   "type": "VARCHAR(80)",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "created_at",
+   "type": "DATETIME",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "updated_at",
+   "type": "DATETIME",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "published_at",
+   "type": "DATETIME",
+   "pk": false,
+   "nullable": true,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "deleted_at",
+   "type": "DATETIME",
+   "pk": false,
+   "nullable": true,
+   "unique": false,
+   "fk": []
+  }
+ ],
+ "festival": [
+  {
+   "name": "id",
+   "type": "INTEGER",
+   "pk": true,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "name",
+   "type": "VARCHAR(60)",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "starts_on",
+   "type": "DATE",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "ends_on",
+   "type": "DATE",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  }
+ ],
+ "help_article": [
+  {
+   "name": "id",
+   "type": "INTEGER",
+   "pk": true,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "title",
+   "type": "VARCHAR(120)",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "points",
+   "type": "TEXT",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  }
+ ],
+ "material": [
+  {
+   "name": "id",
+   "type": "INTEGER",
+   "pk": true,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "code",
+   "type": "VARCHAR(24)",
+   "pk": false,
+   "nullable": false,
+   "unique": true,
+   "fk": []
+  },
+  {
+   "name": "name",
+   "type": "VARCHAR(80)",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "paid",
+   "type": "BOOL",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "rate_per_kg",
+   "type": "FLOAT",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  }
+ ],
+ "partner": [
+  {
+   "name": "id",
+   "type": "INTEGER",
+   "pk": true,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "code",
+   "type": "VARCHAR(16)",
+   "pk": false,
+   "nullable": false,
+   "unique": true,
+   "fk": []
+  },
+  {
+   "name": "name",
+   "type": "VARCHAR(120)",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "kind",
+   "type": "VARCHAR(40)",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "phone",
+   "type": "VARCHAR(20)",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "address",
+   "type": "VARCHAR(255)",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "lat",
+   "type": "FLOAT(53)",
+   "pk": false,
+   "nullable": true,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "lng",
+   "type": "FLOAT(53)",
+   "pk": false,
+   "nullable": true,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "active",
+   "type": "BOOL",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  }
+ ],
+ "role_permission": [
+  {
+   "name": "id",
+   "type": "INTEGER",
+   "pk": true,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "role",
+   "type": "VARCHAR(16)",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "module",
+   "type": "VARCHAR(24)",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "level",
+   "type": "VARCHAR(8)",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  }
+ ],
+ "zone": [
+  {
+   "name": "id",
+   "type": "INTEGER",
+   "pk": true,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "no",
+   "type": "INTEGER",
+   "pk": false,
+   "nullable": false,
+   "unique": true,
+   "fk": []
+  },
+  {
+   "name": "code",
+   "type": "VARCHAR(16)",
+   "pk": false,
+   "nullable": false,
+   "unique": true,
+   "fk": []
+  },
+  {
+   "name": "name",
+   "type": "VARCHAR(80)",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "lat",
+   "type": "FLOAT",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "lng",
+   "type": "FLOAT",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  }
+ ],
+ "campaign": [
+  {
+   "name": "id",
+   "type": "INTEGER",
+   "pk": true,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "name",
+   "type": "VARCHAR(120)",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "season",
+   "type": "VARCHAR(16)",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "festival_id",
+   "type": "INTEGER",
+   "pk": false,
+   "nullable": true,
+   "unique": false,
+   "fk": [
+    "festival.id"
+   ]
+  },
+  {
+   "name": "starts_on",
+   "type": "DATE",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "ends_on",
+   "type": "DATE",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "max_questions",
+   "type": "INTEGER",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "gap_days",
+   "type": "INTEGER",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "status",
+   "type": "VARCHAR(12)",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "created_by",
+   "type": "VARCHAR(80)",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "created_at",
+   "type": "DATETIME",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "launched_at",
+   "type": "DATETIME",
+   "pk": false,
+   "nullable": true,
+   "unique": false,
+   "fk": []
+  }
+ ],
+ "collector": [
+  {
+   "name": "id",
+   "type": "INTEGER",
+   "pk": true,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "code",
+   "type": "VARCHAR(16)",
+   "pk": false,
+   "nullable": false,
+   "unique": true,
+   "fk": []
+  },
+  {
+   "name": "partner_id",
+   "type": "INTEGER",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": [
+    "partner.id"
+   ]
+  },
+  {
+   "name": "name",
+   "type": "VARCHAR(80)",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "phone",
+   "type": "VARCHAR(20)",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "address",
+   "type": "VARCHAR(255)",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "lat",
+   "type": "FLOAT(53)",
+   "pk": false,
+   "nullable": true,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "lng",
+   "type": "FLOAT(53)",
+   "pk": false,
+   "nullable": true,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "zone_id",
+   "type": "INTEGER",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": [
+    "zone.id"
+   ]
+  },
+  {
+   "name": "zone2_id",
+   "type": "INTEGER",
+   "pk": false,
+   "nullable": true,
+   "unique": false,
+   "fk": [
+    "zone.id"
+   ]
+  },
+  {
+   "name": "id_verified",
+   "type": "BOOL",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "kit_issued",
+   "type": "BOOL",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "active",
+   "type": "BOOL",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "joined_on",
+   "type": "DATE",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  }
+ ],
+ "document_event": [
+  {
+   "name": "id",
+   "type": "INTEGER",
+   "pk": true,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "document_id",
+   "type": "INTEGER",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": [
+    "document.id"
+   ]
+  },
+  {
+   "name": "at",
+   "type": "DATETIME",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "actor",
+   "type": "VARCHAR(80)",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "action",
+   "type": "VARCHAR(160)",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  }
+ ],
+ "document_version": [
+  {
+   "name": "id",
+   "type": "INTEGER",
+   "pk": true,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "document_id",
+   "type": "INTEGER",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": [
+    "document.id"
+   ]
+  },
+  {
+   "name": "version",
+   "type": "INTEGER",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "filename",
+   "type": "VARCHAR(255)",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "mime",
+   "type": "VARCHAR(120)",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "size",
+   "type": "INTEGER",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "sha256",
+   "type": "VARCHAR(64)",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "stored_name",
+   "type": "VARCHAR(80)",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "uploaded_by",
+   "type": "VARCHAR(80)",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "uploaded_at",
+   "type": "DATETIME",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  }
+ ],
+ "household": [
+  {
+   "name": "id",
+   "type": "INTEGER",
+   "pk": true,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "code",
+   "type": "VARCHAR(16)",
+   "pk": false,
+   "nullable": false,
+   "unique": true,
+   "fk": []
+  },
+  {
+   "name": "phone",
+   "type": "VARCHAR(20)",
+   "pk": false,
+   "nullable": false,
+   "unique": true,
+   "fk": []
+  },
+  {
+   "name": "name",
+   "type": "VARCHAR(80)",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "language",
+   "type": "VARCHAR(16)",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "age_band",
+   "type": "VARCHAR(16)",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "gender",
+   "type": "VARCHAR(24)",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "address",
+   "type": "VARCHAR(255)",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "lat",
+   "type": "FLOAT(53)",
+   "pk": false,
+   "nullable": true,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "lng",
+   "type": "FLOAT(53)",
+   "pk": false,
+   "nullable": true,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "zone_id",
+   "type": "INTEGER",
+   "pk": false,
+   "nullable": true,
+   "unique": false,
+   "fk": [
+    "zone.id"
+   ]
+  },
+  {
+   "name": "dwelling",
+   "type": "VARCHAR(24)",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "consent_service_at",
+   "type": "DATETIME",
+   "pk": false,
+   "nullable": true,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "consent_questions_at",
+   "type": "DATETIME",
+   "pk": false,
+   "nullable": true,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "guardian_consent_at",
+   "type": "DATETIME",
+   "pk": false,
+   "nullable": true,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "questions_opted_out",
+   "type": "BOOL",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "created_at",
+   "type": "DATETIME",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "last_seen_at",
+   "type": "DATETIME",
+   "pk": false,
+   "nullable": true,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "chat_state",
+   "type": "VARCHAR(32)",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "chat_data",
+   "type": "TEXT",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  }
+ ],
+ "partner_material": [
+  {
+   "name": "partner_id",
+   "type": "INTEGER",
+   "pk": true,
+   "nullable": false,
+   "unique": false,
+   "fk": [
+    "partner.id"
+   ]
+  },
+  {
+   "name": "material_id",
+   "type": "INTEGER",
+   "pk": true,
+   "nullable": false,
+   "unique": false,
+   "fk": [
+    "material.id"
+   ]
+  }
+ ],
+ "partner_zone": [
+  {
+   "name": "partner_id",
+   "type": "INTEGER",
+   "pk": true,
+   "nullable": false,
+   "unique": false,
+   "fk": [
+    "partner.id"
+   ]
+  },
+  {
+   "name": "zone_id",
+   "type": "INTEGER",
+   "pk": true,
+   "nullable": false,
+   "unique": false,
+   "fk": [
+    "zone.id"
+   ]
+  }
+ ],
+ "question": [
+  {
+   "name": "id",
+   "type": "INTEGER",
+   "pk": true,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "text",
+   "type": "VARCHAR(255)",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "options",
+   "type": "TEXT",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "trait",
+   "type": "VARCHAR(60)",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "gender",
+   "type": "VARCHAR(24)",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "age_bands",
+   "type": "VARCHAR(80)",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "season",
+   "type": "VARCHAR(16)",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "festival_id",
+   "type": "INTEGER",
+   "pk": false,
+   "nullable": true,
+   "unique": false,
+   "fk": [
+    "festival.id"
+   ]
+  },
+  {
+   "name": "active",
+   "type": "BOOL",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "section",
+   "type": "VARCHAR(40)",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "translations",
+   "type": "TEXT",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  }
+ ],
+ "app_user": [
+  {
+   "name": "id",
+   "type": "INTEGER",
+   "pk": true,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "username",
+   "type": "VARCHAR(40)",
+   "pk": false,
+   "nullable": false,
+   "unique": true,
+   "fk": []
+  },
+  {
+   "name": "password_hash",
+   "type": "VARCHAR(128)",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "name",
+   "type": "VARCHAR(80)",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "role",
+   "type": "VARCHAR(16)",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "partner_id",
+   "type": "INTEGER",
+   "pk": false,
+   "nullable": true,
+   "unique": false,
+   "fk": [
+    "partner.id"
+   ]
+  },
+  {
+   "name": "collector_id",
+   "type": "INTEGER",
+   "pk": false,
+   "nullable": true,
+   "unique": false,
+   "fk": [
+    "collector.id"
+   ]
+  },
+  {
+   "name": "photo",
+   "type": "VARCHAR(255)",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "last_seen_at",
+   "type": "DATETIME",
+   "pk": false,
+   "nullable": true,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "phone",
+   "type": "VARCHAR(20)",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "address",
+   "type": "VARCHAR(255)",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "language",
+   "type": "VARCHAR(16)",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "active",
+   "type": "BOOL",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  }
+ ],
+ "message": [
+  {
+   "name": "id",
+   "type": "INTEGER",
+   "pk": true,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "household_id",
+   "type": "INTEGER",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": [
+    "household.id"
+   ]
+  },
+  {
+   "name": "direction",
+   "type": "VARCHAR(4)",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "body",
+   "type": "TEXT",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "options",
+   "type": "TEXT",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "kind",
+   "type": "VARCHAR(16)",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "created_at",
+   "type": "DATETIME",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  }
+ ],
+ "persona_trait": [
+  {
+   "name": "id",
+   "type": "INTEGER",
+   "pk": true,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "household_id",
+   "type": "INTEGER",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": [
+    "household.id"
+   ]
+  },
+  {
+   "name": "trait",
+   "type": "VARCHAR(60)",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "value",
+   "type": "VARCHAR(120)",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "source",
+   "type": "VARCHAR(60)",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "updated_at",
+   "type": "DATETIME",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  }
+ ],
+ "pickup_request": [
+  {
+   "name": "id",
+   "type": "INTEGER",
+   "pk": true,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "code",
+   "type": "VARCHAR(16)",
+   "pk": false,
+   "nullable": false,
+   "unique": true,
+   "fk": []
+  },
+  {
+   "name": "household_id",
+   "type": "INTEGER",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": [
+    "household.id"
+   ]
+  },
+  {
+   "name": "zone_id",
+   "type": "INTEGER",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": [
+    "zone.id"
+   ]
+  },
+  {
+   "name": "address",
+   "type": "VARCHAR(255)",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "lat",
+   "type": "FLOAT(53)",
+   "pk": false,
+   "nullable": true,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "lng",
+   "type": "FLOAT(53)",
+   "pk": false,
+   "nullable": true,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "est_kg",
+   "type": "FLOAT",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "preferred_at",
+   "type": "DATETIME",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "note",
+   "type": "VARCHAR(255)",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "has_photo",
+   "type": "BOOL",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "status",
+   "type": "VARCHAR(16)",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "stage",
+   "type": "VARCHAR(16)",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "acknowledged_at",
+   "type": "DATETIME",
+   "pk": false,
+   "nullable": true,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "started_at",
+   "type": "DATETIME",
+   "pk": false,
+   "nullable": true,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "arrived_at",
+   "type": "DATETIME",
+   "pk": false,
+   "nullable": true,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "otp_hash",
+   "type": "VARCHAR(128)",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "otp_sent_at",
+   "type": "DATETIME",
+   "pk": false,
+   "nullable": true,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "otp_tries",
+   "type": "INTEGER",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "otp_locked",
+   "type": "BOOL",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "otp_ok_at",
+   "type": "DATETIME",
+   "pk": false,
+   "nullable": true,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "collected_lat",
+   "type": "FLOAT(53)",
+   "pk": false,
+   "nullable": true,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "collected_lng",
+   "type": "FLOAT(53)",
+   "pk": false,
+   "nullable": true,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "recorded_by",
+   "type": "VARCHAR(12)",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "partner_id",
+   "type": "INTEGER",
+   "pk": false,
+   "nullable": true,
+   "unique": false,
+   "fk": [
+    "partner.id"
+   ]
+  },
+  {
+   "name": "collector_id",
+   "type": "INTEGER",
+   "pk": false,
+   "nullable": true,
+   "unique": false,
+   "fk": [
+    "collector.id"
+   ]
+  },
+  {
+   "name": "scheduled_at",
+   "type": "DATETIME",
+   "pk": false,
+   "nullable": true,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "created_at",
+   "type": "DATETIME",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "routed_at",
+   "type": "DATETIME",
+   "pk": false,
+   "nullable": true,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "assigned_at",
+   "type": "DATETIME",
+   "pk": false,
+   "nullable": true,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "collected_at",
+   "type": "DATETIME",
+   "pk": false,
+   "nullable": true,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "total_kg",
+   "type": "FLOAT",
+   "pk": false,
+   "nullable": true,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "pickup_photo",
+   "type": "VARCHAR(255)",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "cancel_reason",
+   "type": "VARCHAR(255)",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  }
+ ],
+ "query": [
+  {
+   "name": "id",
+   "type": "INTEGER",
+   "pk": true,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "code",
+   "type": "VARCHAR(16)",
+   "pk": false,
+   "nullable": false,
+   "unique": true,
+   "fk": []
+  },
+  {
+   "name": "household_id",
+   "type": "INTEGER",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": [
+    "household.id"
+   ]
+  },
+  {
+   "name": "text",
+   "type": "TEXT",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "topic",
+   "type": "VARCHAR(40)",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "status",
+   "type": "VARCHAR(12)",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "created_at",
+   "type": "DATETIME",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "answered_at",
+   "type": "DATETIME",
+   "pk": false,
+   "nullable": true,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "closed_at",
+   "type": "DATETIME",
+   "pk": false,
+   "nullable": true,
+   "unique": false,
+   "fk": []
+  }
+ ],
+ "question_set": [
+  {
+   "name": "id",
+   "type": "INTEGER",
+   "pk": true,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "name",
+   "type": "VARCHAR(120)",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "gender",
+   "type": "VARCHAR(24)",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "age_bands",
+   "type": "VARCHAR(80)",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "season",
+   "type": "VARCHAR(16)",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "festival_id",
+   "type": "INTEGER",
+   "pk": false,
+   "nullable": true,
+   "unique": false,
+   "fk": [
+    "festival.id"
+   ]
+  },
+  {
+   "name": "needs_question_id",
+   "type": "INTEGER",
+   "pk": false,
+   "nullable": true,
+   "unique": false,
+   "fk": [
+    "question.id"
+   ]
+  },
+  {
+   "name": "needs_answer",
+   "type": "VARCHAR(120)",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "gap_days",
+   "type": "INTEGER",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "status",
+   "type": "VARCHAR(12)",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "kind",
+   "type": "VARCHAR(12)",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "household_id",
+   "type": "INTEGER",
+   "pk": false,
+   "nullable": true,
+   "unique": false,
+   "fk": [
+    "household.id"
+   ]
+  },
+  {
+   "name": "campaign_id",
+   "type": "INTEGER",
+   "pk": false,
+   "nullable": true,
+   "unique": false,
+   "fk": [
+    "campaign.id"
+   ]
+  },
+  {
+   "name": "created_at",
+   "type": "DATETIME",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  }
+ ],
+ "activity": [
+  {
+   "name": "id",
+   "type": "INTEGER",
+   "pk": true,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "at",
+   "type": "DATETIME",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "user_id",
+   "type": "INTEGER",
+   "pk": false,
+   "nullable": true,
+   "unique": false,
+   "fk": [
+    "app_user.id"
+   ]
+  },
+  {
+   "name": "username",
+   "type": "VARCHAR(40)",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "name",
+   "type": "VARCHAR(80)",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "role",
+   "type": "VARCHAR(16)",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "app",
+   "type": "VARCHAR(16)",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "ip",
+   "type": "VARCHAR(45)",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "agent",
+   "type": "VARCHAR(160)",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "kind",
+   "type": "VARCHAR(24)",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "detail",
+   "type": "VARCHAR(500)",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "request_id",
+   "type": "INTEGER",
+   "pk": false,
+   "nullable": true,
+   "unique": false,
+   "fk": [
+    "pickup_request.id"
+   ]
+  }
+ ],
+ "alert": [
+  {
+   "name": "id",
+   "type": "INTEGER",
+   "pk": true,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "kind",
+   "type": "VARCHAR(16)",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "request_id",
+   "type": "INTEGER",
+   "pk": false,
+   "nullable": true,
+   "unique": false,
+   "fk": [
+    "pickup_request.id"
+   ]
+  },
+  {
+   "name": "partner_id",
+   "type": "INTEGER",
+   "pk": false,
+   "nullable": true,
+   "unique": false,
+   "fk": [
+    "partner.id"
+   ]
+  },
+  {
+   "name": "message",
+   "type": "VARCHAR(255)",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "created_at",
+   "type": "DATETIME",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "acknowledged_at",
+   "type": "DATETIME",
+   "pk": false,
+   "nullable": true,
+   "unique": false,
+   "fk": []
+  }
+ ],
+ "assignment": [
+  {
+   "name": "id",
+   "type": "INTEGER",
+   "pk": true,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "request_id",
+   "type": "INTEGER",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": [
+    "pickup_request.id"
+   ]
+  },
+  {
+   "name": "collector_id",
+   "type": "INTEGER",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": [
+    "collector.id"
+   ]
+  },
+  {
+   "name": "assigned_by",
+   "type": "INTEGER",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": [
+    "app_user.id"
+   ]
+  },
+  {
+   "name": "scheduled_at",
+   "type": "DATETIME",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "comment",
+   "type": "VARCHAR(255)",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "created_at",
+   "type": "DATETIME",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  }
+ ],
+ "auth_session": [
+  {
+   "name": "id",
+   "type": "INTEGER",
+   "pk": true,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "jti",
+   "type": "VARCHAR(36)",
+   "pk": false,
+   "nullable": false,
+   "unique": true,
+   "fk": []
+  },
+  {
+   "name": "user_id",
+   "type": "INTEGER",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": [
+    "app_user.id"
+   ]
+  },
+  {
+   "name": "client",
+   "type": "VARCHAR(8)",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "issued_at",
+   "type": "DATETIME",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "expires_at",
+   "type": "DATETIME",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "revoked_at",
+   "type": "DATETIME",
+   "pk": false,
+   "nullable": true,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "device",
+   "type": "VARCHAR(40)",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  }
+ ],
+ "event": [
+  {
+   "name": "id",
+   "type": "INTEGER",
+   "pk": true,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "request_id",
+   "type": "INTEGER",
+   "pk": false,
+   "nullable": true,
+   "unique": false,
+   "fk": [
+    "pickup_request.id"
+   ]
+  },
+  {
+   "name": "at",
+   "type": "DATETIME",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "actor",
+   "type": "VARCHAR(80)",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "text",
+   "type": "VARCHAR(255)",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  }
+ ],
+ "login_event": [
+  {
+   "name": "id",
+   "type": "INTEGER",
+   "pk": true,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "user_id",
+   "type": "INTEGER",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": [
+    "app_user.id"
+   ]
+  },
+  {
+   "name": "at",
+   "type": "DATETIME",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "lat",
+   "type": "FLOAT",
+   "pk": false,
+   "nullable": true,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "lng",
+   "type": "FLOAT",
+   "pk": false,
+   "nullable": true,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "device",
+   "type": "VARCHAR(40)",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  }
+ ],
+ "notification": [
+  {
+   "name": "id",
+   "type": "INTEGER",
+   "pk": true,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "request_id",
+   "type": "INTEGER",
+   "pk": false,
+   "nullable": true,
+   "unique": false,
+   "fk": [
+    "pickup_request.id"
+   ]
+  },
+  {
+   "name": "channel",
+   "type": "VARCHAR(12)",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "recipient_type",
+   "type": "VARCHAR(12)",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "recipient",
+   "type": "VARCHAR(40)",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "body",
+   "type": "TEXT",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "status",
+   "type": "VARCHAR(12)",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "created_at",
+   "type": "DATETIME",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "user_id",
+   "type": "INTEGER",
+   "pk": false,
+   "nullable": true,
+   "unique": false,
+   "fk": [
+    "app_user.id"
+   ]
+  },
+  {
+   "name": "title",
+   "type": "VARCHAR(120)",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "read_at",
+   "type": "DATETIME",
+   "pk": false,
+   "nullable": true,
+   "unique": false,
+   "fk": []
+  }
+ ],
+ "pickup_item": [
+  {
+   "name": "id",
+   "type": "INTEGER",
+   "pk": true,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "request_id",
+   "type": "INTEGER",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": [
+    "pickup_request.id"
+   ]
+  },
+  {
+   "name": "material_id",
+   "type": "INTEGER",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": [
+    "material.id"
+   ]
+  },
+  {
+   "name": "kg",
+   "type": "FLOAT",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  }
+ ],
+ "query_reply": [
+  {
+   "name": "id",
+   "type": "INTEGER",
+   "pk": true,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "query_id",
+   "type": "INTEGER",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": [
+    "query.id"
+   ]
+  },
+  {
+   "name": "author",
+   "type": "VARCHAR(80)",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "from_household",
+   "type": "BOOL",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "body",
+   "type": "TEXT",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "created_at",
+   "type": "DATETIME",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  }
+ ],
+ "questionnaire_send": [
+  {
+   "name": "id",
+   "type": "INTEGER",
+   "pk": true,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "set_id",
+   "type": "INTEGER",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": [
+    "question_set.id"
+   ]
+  },
+  {
+   "name": "household_id",
+   "type": "INTEGER",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": [
+    "household.id"
+   ]
+  },
+  {
+   "name": "sent_at",
+   "type": "DATETIME",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "status",
+   "type": "VARCHAR(16)",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "position",
+   "type": "INTEGER",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  }
+ ],
+ "rating": [
+  {
+   "name": "id",
+   "type": "INTEGER",
+   "pk": true,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "request_id",
+   "type": "INTEGER",
+   "pk": false,
+   "nullable": false,
+   "unique": true,
+   "fk": [
+    "pickup_request.id"
+   ]
+  },
+  {
+   "name": "collector_id",
+   "type": "INTEGER",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": [
+    "collector.id"
+   ]
+  },
+  {
+   "name": "punctuality",
+   "type": "INTEGER",
+   "pk": false,
+   "nullable": true,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "behaviour",
+   "type": "INTEGER",
+   "pk": false,
+   "nullable": true,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "created_at",
+   "type": "DATETIME",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  }
+ ],
+ "request_item": [
+  {
+   "name": "id",
+   "type": "INTEGER",
+   "pk": true,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "request_id",
+   "type": "INTEGER",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": [
+    "pickup_request.id"
+   ]
+  },
+  {
+   "name": "material_id",
+   "type": "INTEGER",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": [
+    "material.id"
+   ]
+  }
+ ],
+ "routing": [
+  {
+   "name": "id",
+   "type": "INTEGER",
+   "pk": true,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "request_id",
+   "type": "INTEGER",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": [
+    "pickup_request.id"
+   ]
+  },
+  {
+   "name": "partner_id",
+   "type": "INTEGER",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": [
+    "partner.id"
+   ]
+  },
+  {
+   "name": "routed_by",
+   "type": "INTEGER",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": [
+    "app_user.id"
+   ]
+  },
+  {
+   "name": "routed_at",
+   "type": "DATETIME",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "response",
+   "type": "VARCHAR(16)",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "reason",
+   "type": "VARCHAR(255)",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "responded_at",
+   "type": "DATETIME",
+   "pk": false,
+   "nullable": true,
+   "unique": false,
+   "fk": []
+  }
+ ],
+ "set_question": [
+  {
+   "name": "id",
+   "type": "INTEGER",
+   "pk": true,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "set_id",
+   "type": "INTEGER",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": [
+    "question_set.id"
+   ]
+  },
+  {
+   "name": "question_id",
+   "type": "INTEGER",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": [
+    "question.id"
+   ]
+  },
+  {
+   "name": "position",
+   "type": "INTEGER",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "why",
+   "type": "VARCHAR(120)",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  }
+ ],
+ "trip": [
+  {
+   "name": "id",
+   "type": "INTEGER",
+   "pk": true,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "request_id",
+   "type": "INTEGER",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": [
+    "pickup_request.id"
+   ]
+  },
+  {
+   "name": "collector_id",
+   "type": "INTEGER",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": [
+    "collector.id"
+   ]
+  },
+  {
+   "name": "mode",
+   "type": "VARCHAR(12)",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "started_at",
+   "type": "DATETIME",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "arrived_at",
+   "type": "DATETIME",
+   "pk": false,
+   "nullable": true,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "ended_at",
+   "type": "DATETIME",
+   "pk": false,
+   "nullable": true,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "start_lat",
+   "type": "FLOAT(53)",
+   "pk": false,
+   "nullable": true,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "start_lng",
+   "type": "FLOAT(53)",
+   "pk": false,
+   "nullable": true,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "planned_m",
+   "type": "INTEGER",
+   "pk": false,
+   "nullable": true,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "planned_s",
+   "type": "INTEGER",
+   "pk": false,
+   "nullable": true,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "travelled_m",
+   "type": "INTEGER",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "last_lat",
+   "type": "FLOAT(53)",
+   "pk": false,
+   "nullable": true,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "last_lng",
+   "type": "FLOAT(53)",
+   "pk": false,
+   "nullable": true,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "last_at",
+   "type": "DATETIME",
+   "pk": false,
+   "nullable": true,
+   "unique": false,
+   "fk": []
+  }
+ ],
+ "answer": [
+  {
+   "name": "id",
+   "type": "INTEGER",
+   "pk": true,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "send_id",
+   "type": "INTEGER",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": [
+    "questionnaire_send.id"
+   ]
+  },
+  {
+   "name": "household_id",
+   "type": "INTEGER",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": [
+    "household.id"
+   ]
+  },
+  {
+   "name": "question_id",
+   "type": "INTEGER",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": [
+    "question.id"
+   ]
+  },
+  {
+   "name": "answer",
+   "type": "VARCHAR(120)",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "answered_at",
+   "type": "DATETIME",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  }
+ ],
+ "trip_point": [
+  {
+   "name": "id",
+   "type": "INTEGER",
+   "pk": true,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "trip_id",
+   "type": "INTEGER",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": [
+    "trip.id"
+   ]
+  },
+  {
+   "name": "at",
+   "type": "DATETIME",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "lat",
+   "type": "FLOAT(53)",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "lng",
+   "type": "FLOAT(53)",
+   "pk": false,
+   "nullable": false,
+   "unique": false,
+   "fk": []
+  },
+  {
+   "name": "accuracy",
+   "type": "FLOAT",
+   "pk": false,
+   "nullable": true,
+   "unique": false,
+   "fk": []
+  }
+ ]
+}

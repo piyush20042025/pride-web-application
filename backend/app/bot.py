@@ -1,0 +1,576 @@
+"""WhatsApp chatbot for households, in English, Hindi, Kannada and Tamil.
+
+Fixed menus, plus FAQ answers standing in for the AI. All wording is in i18n.py.
+"""
+import json
+from datetime import date, datetime, timedelta
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from . import i18n as I
+from . import services as S
+from . import wa_gateway
+from .models import Event, Household, Material, Message, Request, RequestItem, Send, Zone
+
+LANGS = I.LANGS
+AGES = I.OPTIONS["ages"]["English"]
+GENDERS = I.OPTIONS["genders"]["English"]
+QTY = dict(zip(I.OPTIONS["qty"]["English"], [3.0, 8.0, 15.0, 30.0]))
+MIN_KG = 5.0  # below this a doorstep pickup doesn't cover its cost
+SLOTS = [(10, 12), (15, 17)]  # pickup windows, start and end hour
+DATE_MAX_DAYS = 14  # a household can book from tomorrow up to this many days ahead
+DATE_LIST_DAYS = 9  # days shown as a list when the calendar is unavailable (WhatsApp lists hold 10 rows)
+
+# (English keywords, answer key). Free text in other languages that matches nothing goes to the team.
+FAQ = [
+    (("not collect", "don't collect", "dont collect", "footwear", "shoes", "undergarment"), "faq_not_collect"),
+    (("recycle", "where does", "happen to"), "faq_recycled"),
+    (("pay", "price", "rate", "money", "rupee"), "faq_payment"),
+    (("time", "how long", "when"), "faq_time"),
+]
+
+
+def say(db, hh, key, options_key=None, **kw):
+    button = I.t(hh.language, "menu_button") if options_key == "menu" else None  # the main menu list opens from a "Menu" button
+    S.bot_say(db, hh, I.t(hh.language, key, **kw), I.opts(hh.language, options_key) if options_key else None,
+              list_button=button)
+
+
+def handle(db: Session, hh: Household, text: str, kind: str = "text"):
+    """Process one incoming message and write the replies. The caller commits."""
+    text = (text or "").strip()
+    if kind not in ("text", "photo"):
+        kind = "text"
+    db.add(Message(household_id=hh.id, direction="in", body=text if kind == "text" else "Photo",
+                   kind=kind, options="[]", created_at=S.now()))
+    idle = hh.last_seen_at and S.now() - hh.last_seen_at > timedelta(minutes=60)
+    hh.last_seen_at = S.now()
+    data = json.loads(hh.chat_data or "{}")
+    state = hh.chat_state or "start"
+    low = text.lower()
+
+    if low == "stop":
+        hh.questions_opted_out = True
+        return say(db, hh, "stop_done")
+    if state.startswith("p_") and idle:
+        say(db, hh, "welcome_back_restart")
+        return menu(db, hh)
+    if low in ("otp", "my otp", "send otp", "send my otp again", "resend otp") and hh.consent_service_at \
+            and state not in ("questions", "language", "change_language"):
+        return otp_again(db, hh)
+    if (low in ("0", "menu", "hi", "hello") or (not text.isdigit() and I.choose(text, "faq_more", hh.language) == "Menu")) \
+            and hh.consent_service_at and state not in ("questions", "language", "change_language"):
+        return menu(db, hh, greet=low in ("hi", "hello"))
+
+    step = STEPS.get(state, start)
+    step(db, hh, text, data, kind)
+
+
+def save(hh: Household, state: str, data: dict | None = None):
+    hh.chat_state = state
+    if data is not None:
+        hh.chat_data = json.dumps(data)
+
+
+def first_name(hh):
+    return (" " + hh.name.split()[0]) if hh.name else ""
+
+
+def menu(db: Session, hh: Household, greet: bool = False):
+    if greet:
+        say(db, hh, "hello_back", name=first_name(hh))
+    say(db, hh, "menu_ask", "menu")
+    save(hh, "menu", {})
+    queued = db.scalar(select(Send).where(Send.household_id == hh.id, Send.status == "queued").order_by(Send.id))
+    if queued:
+        S.start_questions(db, hh, queued)
+
+
+def ask_language(db, hh, state="language"):
+    S.bot_say(db, hh, I.t("English", "lang_ask"), [I.LANG_LABELS[x] for x in LANGS])
+    save(hh, state)
+
+
+def pick_language(text):
+    return I.choose(text, (LANGS, [I.LANG_LABELS[x] for x in LANGS]), None)
+
+
+def start(db, hh, text, data, kind):
+    if hh.consent_service_at:
+        say(db, hh, "welcome")
+        return menu(db, hh)
+    ask_language(db, hh)
+
+
+def language(db, hh, text, data, kind):
+    c = pick_language(text)
+    if not c:
+        return ask_language(db, hh)
+    hh.language = c
+    say(db, hh, "welcome")
+    say(db, hh, "consent_ask", "consent")
+    save(hh, "consent")
+
+
+def change_language(db, hh, text, data, kind):
+    c = pick_language(text)
+    if not c:
+        return ask_language(db, hh, "change_language")
+    hh.language = c
+    say(db, hh, "lang_changed")
+    menu(db, hh)
+
+
+def consent(db, hh, text, data, kind):
+    c = I.choose(text, "consent", hh.language)
+    if c == "I agree":
+        hh.consent_service_at = S.now()
+        say(db, hh, "name_ask")
+        return save(hh, "name")
+    if c == "No thanks":
+        say(db, hh, "consent_no")
+        return save(hh, "start")
+    say(db, hh, "tap_choice", "consent")
+
+
+def name(db, hh, text, data, kind):
+    if len(text) < 2:
+        return say(db, hh, "name_retry")
+    # Keep the name as typed; only fix all-lower or all-upper names.
+    hh.name = text.title() if text.islower() or text.isupper() else text
+    say(db, hh, "age_ask", "ages")
+    save(hh, "age")
+
+
+def age(db, hh, text, data, kind):
+    c = I.choose(text, "ages", hh.language)
+    if not c:
+        return say(db, hh, "tap_choice", "ages")
+    hh.age_band = "" if c == "Prefer not to say" else c
+    say(db, hh, "gender_ask", "genders")
+    save(hh, "gender")
+
+
+def gender(db, hh, text, data, kind):
+    c = I.choose(text, "genders", hh.language)
+    if not c:
+        return say(db, hh, "tap_choice", "genders")
+    hh.gender = "" if c == "Prefer not to say" else c
+    say(db, hh, "q_consent_ask", "yesno")
+    save(hh, "q_consent")
+
+
+def q_consent(db, hh, text, data, kind):
+    c = I.choose(text, "yesno", hh.language)
+    if not c:
+        return say(db, hh, "tap_choice", "yesno")
+    if c == "Yes":
+        if hh.age_band == "Under 18":
+            # India's DPDP Act needs a parent's or guardian's consent for a child's data.
+            say(db, hh, "guardian_ask", "yesno")
+            return save(hh, "guardian")
+        hh.consent_questions_at = S.now()
+    say(db, hh, "all_set")
+    menu(db, hh)
+
+
+def guardian(db, hh, text, data, kind):
+    c = I.choose(text, "yesno", hh.language)
+    if not c:
+        return say(db, hh, "tap_choice", "yesno")
+    if c == "Yes":
+        hh.consent_questions_at = S.now()
+        hh.guardian_consent_at = S.now()
+    say(db, hh, "all_set")
+    menu(db, hh)
+
+
+def menu_choice(db, hh, text, data, kind):
+    c = I.choose(text, "menu", hh.language) or I.choose(text, "faq_more", hh.language) or menu_prefix(text, hh.language)
+    if not c and (text.isdigit() or len(text) < 4 or kind != "text" or is_button_word(text)):
+        return say(db, hh, "tap_choice", "menu")
+    if c == "Request a pickup":
+        mats = list(db.scalars(select(Material).order_by(Material.id)))
+        S.bot_say(db, hh, I.t(hh.language, "mat_ask"), [I.material(hh.language, m.name) for m in mats])
+        return save(hh, "p_materials", {"materials": []})
+    if c == "Track my request":
+        r = db.scalar(select(Request).where(Request.household_id == hh.id).order_by(Request.id.desc()))
+        S.bot_say(db, hh, track_text(r, hh.language) if r else I.t(hh.language, "no_requests"))
+        return say(db, hh, "type0")
+    if c == "Ask a question":
+        say(db, hh, "ask_prompt")
+        return save(hh, "ask")
+    if c == "Change language":
+        return ask_language(db, hh, "change_language")
+    if c in ("What we don't collect", "How waste is recycled", "Payment and rates"):
+        key = {"What we don't collect": "faq_not_collect", "How waste is recycled": "faq_recycled",
+               "Payment and rates": "faq_payment"}[c]
+        return S.bot_say(db, hh, I.t(hh.language, key) + "\n\n" + I.t(hh.language, "type0"))
+    # Free text: the live service answers with AI from approved FAQs. The prototype matches keywords,
+    # and passes anything it can't answer to the team.
+    answer = faq(text)
+    if answer:
+        return S.bot_say(db, hh, I.t(hh.language, answer) + "\n\n" + I.t(hh.language, "faq_more"),
+                         I.opts(hh.language, "faq_more"))
+    q = S.create_query(db, hh, text)
+    S.bot_say(db, hh, I.t(hh.language, "passed", code=q.code) + "\n\n" + I.t(hh.language, "type0"))
+
+
+def menu_prefix(text: str, lang: str) -> str | None:
+    """'Track' or 'Payment' picks the one menu item that starts with it."""
+    t = text.strip().lower()
+    if len(t) < 4:
+        return None
+    english, shown = I.OPTIONS["menu"]["English"], I.opts(lang, "menu")
+    hits = {english[i] for i, label in enumerate(shown) if label.lower().startswith(t)}
+    hits |= {e for e in english if e.lower().startswith(t)}
+    return hits.pop() if len(hits) == 1 else None
+
+
+def is_button_word(text: str) -> bool:
+    """A button label from another step (Skip, Confirm, a quantity...), sent when it no longer applies."""
+    t = text.strip().lower()
+    return any(label.lower() == t for by_lang in I.OPTIONS.values() for labels in by_lang.values() for label in labels)
+
+
+def otp_again(db, hh):
+    """The household typed OTP: send a fresh one for the pickup a collector has accepted."""
+    r = db.scalar(select(Request).where(Request.household_id == hh.id, Request.status == "assigned",
+                                        Request.stage.in_(("acknowledged", "on_the_way", "arrived")))
+                  .order_by(Request.id.desc()))
+    if not r:
+        return S.bot_say(db, hh, I.t(hh.language, "otp_later") + "\n\n" + I.t(hh.language, "type0"))
+    S.resend_otp(db, r, hh.name or "Household", who="household")
+
+
+def track_text(r: Request, lang) -> str:
+    if r.status == "new":
+        return I.t(lang, "track_new", code=r.code)
+    if r.status == "with_partner":
+        return I.t(lang, "track_partner", code=r.code, partner=r.partner.name)
+    if r.status == "assigned" and r.stage == "assigned":
+        return I.t(lang, "track_waiting", code=r.code, partner=r.partner.name, collector=r.collector.name)
+    if r.status == "assigned" and r.stage in ("on_the_way", "arrived"):
+        return I.t(lang, "track_onway", code=r.code, collector=r.collector.name)
+    if r.status == "assigned":
+        return I.t(lang, "track_assigned", code=r.code, collector=r.collector.name, when=I.when(lang, r.scheduled_at))
+    if r.status in ("collected", "rated"):
+        return I.t(lang, "track_done", code=r.code, when=I.when(lang, r.collected_at), kg=f"{r.total_kg:g}")
+    return I.t(lang, "track_cancelled", code=r.code)
+
+
+def faq(text: str) -> str:
+    low = text.lower()
+    for keys, answer in FAQ:
+        if any(k in low for k in keys):
+            return answer
+    return ""
+
+
+def ask(db, hh, text, data, kind):
+    if len(text) < 4:
+        return say(db, hh, "ask_short")
+    q = S.create_query(db, hh, text)
+    S.bot_say(db, hh, I.t(hh.language, "ask_thanks", code=q.code) + "\n\n" + I.t(hh.language, "type0"))
+    save(hh, "menu", {})
+
+
+def material_lists(db, lang):
+    mats = list(db.scalars(select(Material).order_by(Material.id)))
+    return mats, [m.name for m in mats], [I.material(lang, m.name) for m in mats]
+
+
+def p_materials(db, hh, text, data, kind):
+    """Pick waste types one after another: each tap adds a type, then the household adds more or taps Done."""
+    lang = hh.language
+    mats = list(db.scalars(select(Material).order_by(Material.id)))
+    picked = list(data.get("materials", []))
+    left = [m for m in mats if m.id not in picked]
+    english, shown = [m.name for m in left], [I.material(lang, m.name) for m in left]
+    if picked:  # "Done" only makes sense once something is chosen
+        english, shown = english + I.OPTIONS["mat_done"]["English"], shown + I.opts(lang, "mat_done")
+    whole = I.choose(text, (english, shown), lang)
+    parts = [whole] if whole else [I.choose(p.strip(), (english, shown), lang) for p in text.split(",") if p.strip()]
+    if not parts or None in parts:
+        return S.bot_say(db, hh, I.t(lang, "mat_retry"), shown)
+    finished = "Done" in parts or len(parts) > 1  # several typed at once, like 1,3, means they are done choosing
+    picked += [next(m.id for m in left if m.name == o) for o in parts if o != "Done"]
+    data["materials"] = picked = sorted(set(picked))
+    remaining = [m for m in mats if m.id not in picked]
+    if finished or not remaining:
+        return ask_qty(db, hh, data)
+    added = ", ".join(I.material(lang, m.name) for m in mats if m.id in picked)
+    S.bot_say(db, hh, I.t(lang, "mat_more", added=added),
+              [I.material(lang, m.name) for m in remaining] + I.opts(lang, "mat_done"))
+    save(hh, "p_materials", data)
+
+
+def ask_qty(db, hh, data):
+    """Ask the amount for each chosen type in turn: 'Roughly how much Plastics is it?'"""
+    data["queue"], data["qty"] = list(data["materials"]), {}
+    next_qty(db, hh, data)
+
+
+def next_qty(db, hh, data):
+    name = db.get(Material, data["queue"][0]).name
+    S.bot_say(db, hh, I.t(hh.language, "qty_ask_for", material=I.material(hh.language, name)), I.opts(hh.language, "qty"))
+    save(hh, "p_qty", data)
+
+
+def p_qty(db, hh, text, data, kind):
+    c = I.choose(text, "qty", hh.language)
+    if not c:
+        low = text.lower().replace("kgs", "kg")
+        if "kg" not in low:  # a bare number like 9 is an option number, not a weight
+            return say(db, hh, "tap_choice", "qty")
+        try:
+            kg = float(low.replace("kg", "").strip())
+        except ValueError:
+            return say(db, hh, "tap_choice", "qty")
+        if not 0 < kg <= 500:
+            return say(db, hh, "tap_choice", "qty")
+    else:
+        kg = QTY[c]
+    if data.get("queue"):  # one amount per chosen type; the total decides whether a pickup is worth it
+        data["qty"][str(data["queue"].pop(0))] = kg
+        if data["queue"]:
+            return next_qty(db, hh, data)
+        kg = sum(data["qty"].values())
+    data["est_kg"] = kg
+    if kg < MIN_KG:
+        say(db, hh, "too_little", "yesno")
+        return save(hh, "p_drive", data)
+    say(db, hh, "photo_ask")  # the photo comes right after the quantities; address, date and time follow
+    save(hh, "p_photo", data)
+
+
+def ask_address(db, hh, data):
+    if hh.address:
+        say(db, hh, "saved_addr", "saved_addr", address=hh.address)
+        return save(hh, "p_address", data)
+    say(db, hh, "addr_ask")
+    save(hh, "p_address_text", data)
+
+
+def p_drive(db, hh, text, data, kind):
+    if I.choose(text, "yesno", hh.language) == "Yes":
+        db.add(Event(request_id=None, at=S.now(), actor=hh.name or hh.phone, text=f"{hh.code} joined the next collection drive"))
+        say(db, hh, "drive_yes")
+    else:
+        say(db, hh, "drive_no")
+    menu(db, hh)
+
+
+def p_address(db, hh, text, data, kind):
+    c = I.choose(text, "saved_addr", hh.language)
+    if c == "Yes" and hh.zone_id:
+        data.update(address=hh.address, zone_id=hh.zone_id)
+        return ask_date(db, hh, data)
+    say(db, hh, "addr_ask")
+    save(hh, "p_address_text", data)
+
+
+def p_address_text(db, hh, text, data, kind):
+    if len(text) < 8 or is_button_word(text) or kind != "text":
+        return say(db, hh, "addr_retry")
+    data["address"] = text
+    zones = list(db.scalars(select(Zone).order_by(Zone.no)))
+    S.bot_say(db, hh, I.t(hh.language, "area_ask"), [z.name for z in zones])
+    save(hh, "p_zone", data)
+
+
+def p_zone(db, hh, text, data, kind):
+    zones = list(db.scalars(select(Zone).order_by(Zone.no)))
+    c = S.pick_option(text, [z.name for z in zones])
+    if not c:
+        return S.bot_say(db, hh, I.t(hh.language, "area_retry"), [z.name for z in zones])
+    z = next(z for z in zones if z.name == c)
+    data["zone_id"] = z.id
+    if not hh.address:
+        hh.address, hh.zone_id = data["address"], z.id
+    ask_date(db, hh, data)
+
+
+def pickup_days() -> list[date]:
+    """The days a household can book: tomorrow up to DATE_MAX_DAYS ahead."""
+    today = S.now().date()
+    return [today + timedelta(days=n) for n in range(1, DATE_MAX_DAYS + 1)]
+
+
+def date_options(lang: str = "English") -> list[tuple[str, date]]:
+    """Typed/list fallback when the calendar can't be shown: the next DATE_LIST_DAYS days (a WhatsApp list holds 10)."""
+    return [(I.day_label(lang, d), d) for d in pickup_days()[:DATE_LIST_DAYS]]
+
+
+def time_options(lang: str = "English") -> list[tuple[str, int, int]]:
+    return [(I.window_label(lang, a, b), a, b) for a, b in SLOTS]
+
+
+def parse_date(text: str) -> date | None:
+    """A date from the calendar (2026-11-28) or typed (28/11/2026, 28-11, 28 Nov)."""
+    t = (text or "").strip().replace(",", " ")
+    today = S.now().date()
+    if t.isdigit() and len(t) >= 10:  # a calendar can send the date as a timestamp, in seconds or milliseconds
+        try:
+            return datetime.utcfromtimestamp(int(t) / (1000 if len(t) >= 13 else 1)).date()
+        except (ValueError, OverflowError, OSError):
+            return None
+    for fmt in ("%Y-%m-%d", "%d/%m/%Y", "%d-%m-%Y", "%d.%m.%Y", "%d/%m/%y"):
+        try:
+            return datetime.strptime(t, fmt).date()
+        except ValueError:
+            pass
+    for fmt in ("%d/%m", "%d-%m", "%d %b", "%d %B", "%b %d", "%B %d", "%a %d %b"):
+        try:
+            d = datetime.strptime(t, fmt).date().replace(year=today.year)
+        except ValueError:
+            continue
+        return d if d >= today else d.replace(year=today.year + 1)
+    return None
+
+
+def flow_for(hh, days):
+    return wa_gateway.date_flow(I.t(hh.language, "date_button"), days[0], days[-1])
+
+
+def ask_date(db, hh, data):
+    """Date comes from a calendar (a WhatsApp Flow with a calendar picker). If the Flow isn't set up or the
+    gateway refuses it, the next few days go out as a list instead."""
+    days = pickup_days()
+    S.bot_say(db, hh, I.t(hh.language, "date_ask"), [o for o, _ in date_options(hh.language)],
+              flow=flow_for(hh, pickup_days()))
+    save(hh, "p_date", data)
+
+
+def p_date(db, hh, text, data, kind):
+    lang = hh.language
+    days = pickup_days()
+    picked = None
+    for label, d in date_options(lang) + date_options():
+        if text.strip().lower() == label.lower():
+            picked = d
+    if picked is None and text.strip().isdigit() and 1 <= int(text) <= DATE_LIST_DAYS:
+        picked = days[int(text) - 1]
+    picked = picked or parse_date(text)
+    if picked is None:
+        return S.bot_say(db, hh, I.t(lang, "tap_choice"), [o for o, _ in date_options(lang)], flow=flow_for(hh, days))
+    if not days[0] <= picked <= days[-1]:
+        return S.bot_say(db, hh, I.t(lang, "date_retry", first=I.day_label(lang, days[0]), last=I.day_label(lang, days[-1])),
+                         [o for o, _ in date_options(lang)])
+    data["date"] = picked.isoformat()
+    ask_time(db, hh, data)
+
+
+def ask_time(db, hh, data):
+    lang = hh.language
+    day = date.fromisoformat(data["date"])
+    S.bot_say(db, hh, I.t(lang, "time_ask", day=I.day_label(lang, day)), [o for o, _, _ in time_options(lang)])
+    save(hh, "p_time", data)
+
+
+def p_time(db, hh, text, data, kind):
+    lang = hh.language
+    opts = time_options(lang)
+    c = S.pick_option(text, [o for o, _, _ in opts]) or S.pick_option(text, [o for o, _, _ in time_options()])
+    if not c:
+        return S.bot_say(db, hh, I.t(lang, "tap_choice"), [o for o, _, _ in opts])
+    _, start, end = next(x for x in opts + time_options() if x[0] == c)
+    day = date.fromisoformat(data["date"])
+    data["slot"] = datetime(day.year, day.month, day.day, start).isoformat()
+    data["slot_label"] = I.slot_label(lang, day, start, end)
+    show_summary(db, hh, data)
+
+
+def p_photo(db, hh, text, data, kind):
+    if kind != "photo":  # the pickup needs a photo; typing 0 still goes back to the menu
+        return say(db, hh, "photo_retry")
+    data["photo"] = True
+    ask_address(db, hh, data)
+
+
+def show_summary(db, hh, data):
+    lang = hh.language
+    mats = {m.id: m.name for m in db.scalars(select(Material))}
+    zone = db.get(Zone, data["zone_id"])
+    qty = data.get("qty") or {}
+    if qty:  # one line per waste type with its own amount
+        lines = [f"• {I.material(lang, mats[i])}, {I.t(lang, 'about_kg', kg=format(qty[str(i)], 'g'))}" for i in data["materials"]]
+    else:
+        lines = [f"• {', '.join(I.material(lang, mats[i]) for i in data['materials'])}, {I.t(lang, 'about_kg', kg=format(data['est_kg'], 'g'))}"]
+    lines += [
+        f"• {data['address']}, {zone.name}",
+        f"• {data.get('slot_label') or I.when(lang, datetime.fromisoformat(data['slot']))}",
+        f"• {I.t(lang, 'photo_attached')}",
+    ]
+    say(db, hh, "check", "confirm", lines="\n".join(lines))
+    save(hh, "p_confirm", data)
+
+
+def p_confirm(db, hh, text, data, kind):
+    c = I.choose(text, "confirm", hh.language)
+    if c == "Cancel":
+        say(db, hh, "cancelled_nothing")
+        return menu(db, hh)
+    if c != "Confirm":
+        return say(db, hh, "tap_choice", "confirm")
+    req = Request(code=S.next_code(db, Request, "REQ-", 4501), household_id=hh.id, zone_id=data["zone_id"],
+                  address=data["address"], est_kg=data["est_kg"], preferred_at=datetime.fromisoformat(data["slot"]),
+                  has_photo=data.get("photo", False), status="new", created_at=S.now(),
+                  lat=hh.lat if hh.zone_id == data["zone_id"] else None, lng=hh.lng if hh.zone_id == data["zone_id"] else None)
+    req.items = [RequestItem(material_id=m) for m in data["materials"]]
+    qty = data.get("qty") or {}
+    if len(qty) > 1:  # several types: say how much of each
+        names = {m.id: m.name for m in db.scalars(select(Material))}
+        req.note = "; ".join(f"{names[m]}: about {qty[str(m)]:g} kg" for m in data["materials"] if str(m) in qty)[:255]
+    db.add(req)
+    db.flush()
+    db.refresh(req)
+    S.log(db, req, hh.name or hh.phone, "Requested a pickup on WhatsApp", kind="Request", who="household")
+    S.bot_say(db, hh, I.t(hh.language, "req_thanks", code=req.code) + "\n\n" + I.t(hh.language, "type0"))
+    save(hh, "menu", {})
+
+
+def rating(text, lang):
+    """1 (Poor) to 5 (Excellent) from a tapped word, or from a typed number 1 to 5."""
+    c = I.choose(text, "rating", lang)
+    return I.OPTIONS["rating"]["English"].index(c) + 1 if c else None
+
+
+def rate_punctuality(db, hh, text, data, kind):
+    n = rating(text, hh.language)
+    if not n:
+        return say(db, hh, "tap_choice", "rating")
+    req = db.get(Request, data["request_id"])
+    S.save_rating(db, req, punctuality=n)
+    say(db, hh, "behaviour_ask", "rating", collector=req.collector.name)
+    save(hh, "rate_behaviour", data)
+
+
+def rate_behaviour(db, hh, text, data, kind):
+    n = rating(text, hh.language)
+    if not n:
+        return say(db, hh, "tap_choice", "rating")
+    req = db.get(Request, data["request_id"])
+    S.save_rating(db, req, behaviour=n)
+    say(db, hh, "rate_thanks")
+    menu(db, hh)
+
+
+def questions(db, hh, text, data, kind):
+    s = db.get(Send, data.get("send_id"))
+    if not s or s.status == "completed":
+        return menu(db, hh)
+    if S.record_answer(db, hh, s, text):
+        say(db, hh, "q_thanks")
+        save(hh, "menu", {})
+
+
+STEPS = {
+    "start": start, "language": language, "change_language": change_language, "consent": consent, "name": name,
+    "age": age, "gender": gender, "q_consent": q_consent, "guardian": guardian, "menu": menu_choice, "ask": ask,
+    "p_materials": p_materials, "p_qty": p_qty, "p_drive": p_drive, "p_address": p_address,
+    "p_address_text": p_address_text, "p_zone": p_zone, "p_date": p_date, "p_time": p_time, "p_photo": p_photo,
+    "p_confirm": p_confirm, "rate_punctuality": rate_punctuality, "rate_behaviour": rate_behaviour,
+    "questions": questions,
+}

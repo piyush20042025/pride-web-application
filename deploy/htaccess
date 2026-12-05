@@ -1,0 +1,31 @@
+# PRIDE connected prototype: istage.indevconsultancy.com/bbc-ma/prototype/
+# The React MIS is served from this folder; /api and /uploads go to the
+# FastAPI service running on the same server (127.0.0.1:8010).
+DirectoryIndex index.html
+
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteBase /bbc-ma/prototype/
+
+  RewriteRule ^api/(.*)$ http://127.0.0.1:8010/api/$1 [P,L]
+  RewriteRule ^uploads/(.*)$ http://127.0.0.1:8010/uploads/$1 [P,L]
+
+  # Every other path is a page of the React app.
+  RewriteCond %{REQUEST_FILENAME} !-f
+  RewriteCond %{REQUEST_FILENAME} !-d
+  RewriteRule ^ index.html [L]
+</IfModule>
+
+<IfModule mod_headers.c>
+  <FilesMatch "index\.html$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
+</IfModule>
+
+# The partner app download.
+AddType application/vnd.android.package-archive .apk
+<IfModule mod_headers.c>
+  <FilesMatch "\.apk$">
+    Header set Content-Disposition "attachment"
+  </FilesMatch>
+</IfModule>

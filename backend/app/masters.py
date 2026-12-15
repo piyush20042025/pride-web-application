@@ -5,18 +5,20 @@ own collectors. Every change is written to the audit trail (event table).
 import json
 import re
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from fastapi.responses import FileResponse
 from pydantic import BaseModel
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
+from . import media as M
 from . import services as S
-from .auth import ROLES, WEB_ROLES, admin, partner_user, revoke_all, session_out, user_out
+from .auth import ROLES, WEB_ROLES, admin, allowed, collector_user, current_user, partner_user, revoke_all, session_out, user_out
 from .db import get_db
 from .main import UPLOADS, abort404, collector_stats, iso, partner_out
 from .models import (
     Answer, AuthSession, Collector, HelpArticle, Household, LoginEvent, Material, Message, Partner, PersonaTrait,
-    Query, QueryReply, Request, User, Zone,
+    Query, QueryReply, Request, RequestPhoto, User, Zone,
 )
 
 router = APIRouter(prefix="/api")
@@ -283,6 +285,94 @@ def partner_edit_collector(cid: int, body: CollectorEdit, user: User = Depends(p
     db.commit()
     return collector_stats(db, c)
 
+
+def _save_collector_photo(db: Session, c: Collector, file: UploadFile, actor: User) -> dict:
+    data, ext, mime = M.validate_upload(file)
+    saved = M.save_private_image("collectors", f"col-{c.id}", data, ext, mime)
+    old_path = c.photo
+    c.photo = saved["path"]
+    if old_path and old_path != c.photo:
+        M.delete_private_file(old_path)
+    audit(db, actor, f"Updated profile photo for collector {c.name}")
+    db.commit()
+    return collector_stats(db, c)
+
+
+def _delete_collector_photo(db: Session, c: Collector, actor: User) -> dict:
+    if c.photo:
+        M.delete_private_file(c.photo)
+        c.photo = ""
+        audit(db, actor, f"Removed profile photo for collector {c.name}")
+        db.commit()
+    return {"ok": True}
+
+
+def _serve_collector_photo(c: Collector):
+    p = M.resolve_private_path(c.photo) if c.photo else None
+    if not p:
+        raise HTTPException(404, "Collector photo not found.")
+    detected = M.detect_image_type(p.read_bytes())
+    media_type = detected[1] if detected else "application/octet-stream"
+    return FileResponse(p, media_type=media_type, headers={"X-Content-Type-Options": "nosniff"})
+
+
+@router.post("/collectors/{cid}/photo", tags=["Master data"], summary="Upload or replace a collector's profile photo")
+@router.put("/collectors/{cid}/photo", tags=["Master data"], summary="Replace a collector's profile photo")
+def admin_upload_collector_photo(cid: int, file: UploadFile = File(...), user: User = Depends(admin), db: Session = Depends(get_db)):
+    c = db.get(Collector, cid) or abort404()
+    return _save_collector_photo(db, c, file, user)
+
+
+@router.delete("/collectors/{cid}/photo", tags=["Master data"], summary="Remove a collector's profile photo")
+def admin_delete_collector_photo(cid: int, user: User = Depends(admin), db: Session = Depends(get_db)):
+    c = db.get(Collector, cid) or abort404()
+    return _delete_collector_photo(db, c, user)
+
+
+@router.get("/collectors/{cid}/photo", tags=["Master data"], summary="Fetch a collector's profile photo (authenticated)")
+def get_collector_photo(cid: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    c = db.get(Collector, cid) or abort404()
+    ok = (
+        user.role == "superadmin"
+        or (user.role == "power" and (allowed(db, user, "masters") or allowed(db, user, "requests")))
+        or (user.role == "partner" and c.partner_id == user.partner_id)
+        or (user.role == "collector" and c.id == user.collector_id)
+    )
+    if not ok:
+        raise HTTPException(403, "You are not allowed to view this collector's photo.")
+    return _serve_collector_photo(c)
+
+
+@router.post("/partner/collectors/{cid}/photo", tags=["Agency app"], summary="Upload or replace one of my collectors' profile photo")
+@router.put("/partner/collectors/{cid}/photo", tags=["Agency app"], summary="Replace one of my collectors' profile photo")
+def partner_upload_collector_photo(cid: int, file: UploadFile = File(...), user: User = Depends(partner_user), db: Session = Depends(get_db)):
+    c = db.get(Collector, cid)
+    if not c or c.partner_id != user.partner_id:
+        abort404()
+    return _save_collector_photo(db, c, file, user)
+
+
+@router.delete("/partner/collectors/{cid}/photo", tags=["Agency app"], summary="Remove one of my collectors' profile photo")
+def partner_delete_collector_photo(cid: int, user: User = Depends(partner_user), db: Session = Depends(get_db)):
+    c = db.get(Collector, cid)
+    if not c or c.partner_id != user.partner_id:
+        abort404()
+    return _delete_collector_photo(db, c, user)
+
+
+@router.get("/partner/collectors/{cid}/photo", tags=["Agency app"], summary="Fetch one of my collectors' profile photo")
+def partner_get_collector_photo(cid: int, user: User = Depends(partner_user), db: Session = Depends(get_db)):
+    c = db.get(Collector, cid)
+    if not c or c.partner_id != user.partner_id:
+        abort404()
+    return _serve_collector_photo(c)
+
+
+@router.get("/collector/photo", tags=["Collector app"], summary="Fetch my own collector profile photo")
+def collector_get_own_photo(user: User = Depends(collector_user), db: Session = Depends(get_db)):
+    c = db.get(Collector, user.collector_id) or abort404()
+    return _serve_collector_photo(c)
+
 # ---------------------------------------------------------------- sign-in accounts
 
 class UserEdit(BaseModel):
@@ -511,10 +601,13 @@ def erase_household(hid: int, body: EraseIn, user: User = Depends(admin), db: Se
         q.text = "(erased)"
         for r in db.scalars(select(QueryReply).where(QueryReply.query_id == q.id)):
             r.body = "(erased)"
+    for rp in db.scalars(select(RequestPhoto).where(RequestPhoto.household_id == h.id)):
+        M.delete_private_file(rp.path)
+        db.delete(rp)
     for r in db.scalars(select(Request).where(Request.household_id == h.id)):
         if r.pickup_photo:
             (UPLOADS / r.pickup_photo.rsplit("/", 1)[-1]).unlink(missing_ok=True)
-        r.address, r.note, r.pickup_photo = "(erased)", "", ""
+        r.address, r.note, r.pickup_photo, r.has_photo = "(erased)", "", "", False
     h.name, h.address, h.phone = "", "", f"erased-{h.code}"
     h.age_band = h.gender = h.dwelling = ""
     h.questions_opted_out, h.chat_state, h.chat_data = True, "start", "{}"

@@ -1,4 +1,4 @@
-﻿# Environment variables and secrets
+# Environment variables and secrets
 **/.env
 **/.env.*
 !**/.env.example
@@ -50,9 +50,9 @@ backend/uploads/*
 !backend/uploads/.keep
 backend/documents/*
 !backend/documents/.keep
+backend/storage/*
+!backend/storage/.keep
 
-# User uploaded files and private documents
-backend/uploads/*
-!backend/uploads/.keep
-backend/documents/*
-!backend/documents/.keep
+# Routing data, OSM PBF extracts, Valhalla road graph tiles, and PMTiles basemaps
+routing/data/*
+!routing/data/.keep

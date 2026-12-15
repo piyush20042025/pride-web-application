@@ -1,5 +1,6 @@
 """PRIDE API (FastAPI). One server for the web MIS, the mobile app (agencies and waste collectors) and the WhatsApp simulator."""
 import json
+import os
 import secrets
 import shutil
 from datetime import datetime, timedelta
@@ -18,17 +19,18 @@ from sqlalchemy.orm import Session
 
 from . import bot
 from . import i18n as I
+from . import media as M
 from . import services as S
 from .db import BASE_DIR, Base, engine, get_db
 from .models import (
     Alert, Campaign, Document, DocumentEvent, DocumentVersion, Answer, Assignment, Collector, Event, Festival, HelpArticle, Household, LoginEvent, Material, Message,
-    Notification, Partner, PickupItem, Query, Question, QuestionSet, Rating, Request, Routing, Send, SetQuestion, Trip,
+    Notification, Partner, PickupItem, Query, Question, QuestionSet, Rating, Request, RequestPhoto, Routing, Send, SetQuestion, Trip,
     TripPoint, User, Zone,
 )
 
 from .upgrade import ensure_columns  # noqa: E402
 from . import activity as A  # noqa: E402
-from .auth import admin, current_user, partner_user, router as auth_router, user_out  # noqa: E402,F401
+from .auth import WEB_ROLES, admin, allowed, current_session, current_user, partner_user, router as auth_router, user_out  # noqa: E402,F401
 
 ensure_columns()  # adds any missing tables and columns; existing data is kept
 app = FastAPI(title="PRIDE API", version="0.3", docs_url="/api/docs", redoc_url=None, openapi_url="/api/openapi.json")
@@ -47,6 +49,18 @@ def iso(dt):
     return dt.isoformat() if dt else None
 
 
+def photo_out(p: RequestPhoto) -> dict:
+    return {
+        "id": p.id,
+        "request_id": p.request_id,
+        "household_id": p.household_id,
+        "mime": p.mime,
+        "size": p.size,
+        "created_at": iso(p.created_at),
+        "url": f"/api/requests/{p.request_id}/photos/{p.id}" if p.request_id else "",
+    }
+
+
 def request_out(r: Request, full_phone: bool = False) -> dict:
     at = S.now()
     hh = r.household
@@ -63,11 +77,14 @@ def request_out(r: Request, full_phone: bool = False) -> dict:
         "address": r.address, "lat": r.lat, "lng": r.lng,
         "materials": [i.material.name for i in r.items], "est_kg": r.est_kg,
         "preferred_at": iso(r.preferred_at), "created_at": iso(r.created_at), "note": r.note,
-        "has_photo": r.has_photo, "hours_open": round(((r.collected_at or at) - r.created_at).total_seconds() / 3600, 1),
+        "has_photo": r.has_photo or bool(r.photos),
+        "household_photos": [photo_out(p) for p in r.photos],
+        "hours_open": round(((r.collected_at or at) - r.created_at).total_seconds() / 3600, 1),
         "late": S.late(r, at),
         "partner": {"id": r.partner.id, "name": r.partner.name} if r.partner else None,
         "collector": {"id": r.collector.id, "code": r.collector.code, "name": r.collector.name,
-                      "phone": r.collector.phone, "lat": r.collector.lat, "lng": r.collector.lng} if r.collector else None,
+                      "phone": r.collector.phone, "lat": r.collector.lat, "lng": r.collector.lng,
+                      "photo": f"/api/collectors/{r.collector.id}/photo" if r.collector.photo else ""} if r.collector else None,
         "scheduled_at": iso(r.scheduled_at), "collected_at": iso(r.collected_at), "total_kg": r.total_kg,
         "weighed": [{"material": w.material.name, "material_id": w.material_id, "kg": w.kg} for w in r.weighed],
         "pickup_photo": r.pickup_photo,
@@ -121,7 +138,8 @@ def collector_stats(db: Session, c: Collector) -> dict:
     login = S.collector_login(db, c.id)
     return {
         "username": login.username if login else None, "can_sign_in": bool(login and login.active and c.active),
-        "last_seen_at": iso(login.last_seen_at) if login else None, "photo": login.photo if login else "",
+        "last_seen_at": iso(login.last_seen_at) if login else None,
+        "photo": f"/api/collectors/{c.id}/photo" if c.photo else "",
         "id": c.id, "code": c.code, "name": c.name, "phone": c.phone, "address": c.address, "lat": c.lat, "lng": c.lng,
         "partner": {"id": c.partner.id, "name": c.partner.name},
         "zone_id": c.zone_id, "zone2_id": c.zone2_id, "id_verified": c.id_verified, "kit_issued": c.kit_issued,
@@ -358,6 +376,74 @@ def new_otp_or_400(db: Session, r: Request, user: User):
         raise HTTPException(400, "An OTP is sent once the collector has acknowledged the pickup.")
     S.resend_otp(db, r, user.name)
     db.commit()
+
+
+def _can_view_request_photos(db: Session, user: User, r: Request) -> bool:
+    if user.role == "superadmin":
+        return True
+    if user.role == "power":
+        return allowed(db, user, "requests")
+    if user.role == "partner":
+        return r.partner_id == user.partner_id
+    if user.role == "collector":
+        return r.collector_id == user.collector_id
+    return False
+
+
+@app.get("/api/requests/{rid}/photos", tags=["Pickup requests"], summary="List household waste photos for a request")
+def list_request_photos(rid: int, user: User = Depends(admin), db: Session = Depends(get_db)):
+    r = db.get(Request, rid) or abort404()
+    return [photo_out(p) for p in r.photos]
+
+
+@app.post("/api/requests/{rid}/photos", tags=["Pickup requests"], summary="Upload a household waste photo to a request")
+def upload_request_photo(rid: int, file: UploadFile = File(...), user: User = Depends(admin), db: Session = Depends(get_db)):
+    r = db.get(Request, rid) or abort404()
+    data, ext, mime = M.validate_upload(file)
+    saved = M.save_private_image("households", f"hh-{r.household_id}", data, ext, mime)
+    rp = RequestPhoto(request_id=r.id, household_id=r.household_id, created_at=S.now(), **saved)
+    db.add(rp)
+    r.has_photo = True
+    S.log(db, r, user.name, "Added a household waste photo", kind="Request")
+    db.commit()
+    db.refresh(rp)
+    return photo_out(rp)
+
+
+@app.get("/api/requests/{rid}/photos/{pid}", tags=["Pickup requests"], summary="Fetch a household waste photo (authenticated)")
+def get_request_photo(rid: int, pid: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    r = db.get(Request, rid) or abort404()
+    if not _can_view_request_photos(db, user, r):
+        raise HTTPException(403, "You are not allowed to view photos for this request.")
+    rp = db.get(RequestPhoto, pid)
+    if not rp or rp.request_id != r.id:
+        abort404()
+    p = M.resolve_private_path(rp.path)
+    if not p:
+        raise HTTPException(404, "The photo file is missing on the server.")
+    return FileResponse(p, media_type=rp.mime, headers={"X-Content-Type-Options": "nosniff"})
+
+
+@app.delete("/api/requests/{rid}/photos/{pid}", tags=["Pickup requests"], summary="Delete a household waste photo")
+def delete_request_photo(rid: int, pid: int, user: User = Depends(admin), db: Session = Depends(get_db)):
+    r = db.get(Request, rid) or abort404()
+    rp = db.get(RequestPhoto, pid)
+    if not rp or rp.request_id != r.id:
+        abort404()
+    M.delete_private_file(rp.path)
+    db.delete(rp)
+    db.flush()
+    remaining = db.scalar(select(func.count()).select_from(RequestPhoto).where(RequestPhoto.request_id == r.id)) or 0
+    r.has_photo = remaining > 0
+    S.log(db, r, user.name, "Removed a household waste photo", kind="Request")
+    db.commit()
+    return {"ok": True}
+
+
+@app.get("/api/partner/requests/{rid}/photos", tags=["Agency app"], summary="List household waste photos for my agency's request")
+def partner_list_request_photos(rid: int, user: User = Depends(partner_user), db: Session = Depends(get_db)):
+    r = my_request(db, rid, user)
+    return [photo_out(p) for p in r.photos]
 
 
 @app.get("/api/partners")
@@ -1473,7 +1559,43 @@ def wa_messages(phone: str, after: int = 0, db: Session = Depends(get_db)):
     hh = wa_household(db, phone)
     rows = db.scalars(select(Message).where(Message.household_id == hh.id, Message.id > after).order_by(Message.id))
     return [{"id": m.id, "direction": m.direction, "body": m.body, "options": json.loads(m.options),
-             "kind": m.kind, "at": iso(m.created_at)} for m in rows]
+             "kind": m.kind, "media_url": m.media_url, "at": iso(m.created_at)} for m in rows]
+
+
+def _require_simulator_access(authorization: str, db: Session):
+    """Restrict simulator photo upload/preview in production to authenticated web admins."""
+    prod = os.getenv("APP_ENV", "development").lower() == "production"
+    enabled = os.getenv("WA_SIMULATOR_ENABLED", "1").lower() not in ("0", "false", "no")
+    if prod or not enabled:
+        user, _ = current_session(authorization, db)
+        if user.role not in WEB_ROLES:
+            raise HTTPException(403, "Simulator photo access is restricted in this environment.")
+
+
+@app.post("/api/wa/photo")
+def wa_photo(phone: str = Form(...), file: UploadFile = File(...),
+             authorization: str = Header(default=""), db: Session = Depends(get_db)):
+    _require_simulator_access(authorization, db)
+    hh = wa_household(db, phone)
+    data, ext, mime = M.validate_upload(file)
+    saved = M.save_private_image("households", f"hh-{hh.id}", data, ext, mime)
+    rp = RequestPhoto(request_id=None, household_id=hh.id, created_at=S.now(), **saved)
+    db.add(rp)
+    db.flush()
+    media_url = f"/api/wa/photo/{rp.id}"
+    bot.handle(db, hh, "", "photo", photo_id=rp.id, media_url=media_url)
+    db.commit()
+    return {"ok": True, "photo_id": rp.id, "media_url": media_url}
+
+
+@app.get("/api/wa/photo/{pid}")
+def wa_photo_get(pid: int, authorization: str = Header(default=""), db: Session = Depends(get_db)):
+    _require_simulator_access(authorization, db)
+    rp = db.get(RequestPhoto, pid) or abort404()
+    p = M.resolve_private_path(rp.path)
+    if not p:
+        raise HTTPException(404, "Photo not found.")
+    return FileResponse(p, media_type=rp.mime, headers={"X-Content-Type-Options": "nosniff"})
 
 
 class WaIn(BaseModel):

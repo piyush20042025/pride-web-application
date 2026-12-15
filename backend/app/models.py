@@ -117,6 +117,7 @@ class Collector(Base):
     id_verified: Mapped[bool] = mapped_column(Boolean, default=True)
     kit_issued: Mapped[bool] = mapped_column(Boolean, default=True)
     active: Mapped[bool] = mapped_column(Boolean, default=True)
+    photo: Mapped[str] = mapped_column(String(255), default="")  # private relative path under backend/storage/
     joined_on: Mapped[date] = mapped_column(Date)
     partner = relationship("Partner", lazy="joined")
 
@@ -156,7 +157,9 @@ class Message(Base):
     direction: Mapped[str] = mapped_column(String(4))  # in | out
     body: Mapped[str] = mapped_column(Text)
     options: Mapped[str] = mapped_column(Text, default="[]")  # tap-to-reply buttons, JSON list
-    kind: Mapped[str] = mapped_column(String(16), default="text")  # text | photo | template
+    kind: Mapped[str] = mapped_column(String(16), default="text")  # text | photo | template | otp | image
+    media_url: Mapped[str] = mapped_column(String(255), default="")
+    wa_message_id: Mapped[str] = mapped_column(String(128), default="", index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime)
 
 # ---------------------------------------------------------------- service
@@ -206,7 +209,30 @@ class Request(Base):
     collector = relationship("Collector", lazy="joined")
     items = relationship("RequestItem", lazy="selectin", cascade="all, delete-orphan")
     weighed = relationship("PickupItem", lazy="selectin", cascade="all, delete-orphan")
+    photos = relationship("RequestPhoto", lazy="selectin", order_by="RequestPhoto.id", cascade="all, delete-orphan")
     rating = relationship("Rating", lazy="joined", uselist=False)
+
+
+class RequestPhoto(Base):
+    """Household waste material photo stored in private backend storage."""
+    __tablename__ = "request_photo"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    request_id: Mapped[int | None] = mapped_column(ForeignKey("pickup_request.id"), nullable=True, index=True)
+    household_id: Mapped[int] = mapped_column(ForeignKey("household.id"), index=True)
+    path: Mapped[str] = mapped_column(String(255))
+    mime: Mapped[str] = mapped_column(String(64))
+    size: Mapped[int] = mapped_column(Integer)
+    sha256: Mapped[str] = mapped_column(String(64), default="", index=True)
+    wa_media_id: Mapped[str] = mapped_column(String(128), default="", index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, index=True)
+
+
+class WebhookReceipt(Base):
+    """Database-level idempotency ledger for incoming WhatsApp webhook message IDs."""
+    __tablename__ = "webhook_receipt"
+    wa_message_id: Mapped[str] = mapped_column(String(128), primary_key=True)
+    status: Mapped[str] = mapped_column(String(16), default="processing")  # processing | done | failed
+    created_at: Mapped[datetime] = mapped_column(DateTime)
 
 
 class RequestItem(Base):
@@ -279,6 +305,8 @@ class Notification(Base):
     user_id: Mapped[int | None] = mapped_column(ForeignKey("app_user.id"), nullable=True, index=True)
     title: Mapped[str] = mapped_column(String(120), default="")
     read_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    wa_message_id: Mapped[str] = mapped_column(String(128), default="", index=True)
+    kind: Mapped[str] = mapped_column(String(24), default="")
 
 
 class Alert(Base):

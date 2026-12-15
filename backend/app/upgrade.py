@@ -59,8 +59,18 @@ NEW_COLUMNS["pickup_request"] += [
     ("otp_ok_at", "DATETIME NULL"), ("collected_lat", "DOUBLE NULL"), ("collected_lng", "DOUBLE NULL"),
     ("recorded_by", "VARCHAR(12) NOT NULL DEFAULT ''"),
 ]
-NEW_COLUMNS["notification"] = [("user_id", "INTEGER NULL"), ("title", "VARCHAR(120) NOT NULL DEFAULT ''"),
-                               ("read_at", "DATETIME NULL")]
+NEW_COLUMNS["notification"] = [
+    ("user_id", "INTEGER NULL"),
+    ("title", "VARCHAR(120) NOT NULL DEFAULT ''"),
+    ("read_at", "DATETIME NULL"),
+    ("wa_message_id", "VARCHAR(128) NOT NULL DEFAULT ''"),
+    ("kind", "VARCHAR(24) NOT NULL DEFAULT ''"),
+]
+NEW_COLUMNS["collector"] = [("photo", "VARCHAR(255) NOT NULL DEFAULT ''")]
+NEW_COLUMNS["message"] = [
+    ("media_url", "VARCHAR(255) NOT NULL DEFAULT ''"),
+    ("wa_message_id", "VARCHAR(128) NOT NULL DEFAULT ''"),
+]
 # Power users of the BBC Media Action team, added if missing: (user name, name, phone)
 POWER_USERS = [("meera", "Meera (BBC Media Action, programme team)", "+91 98800 10001"),
                ("arjun", "Arjun (BBC Media Action, central PMU)", "+91 98800 10002")]

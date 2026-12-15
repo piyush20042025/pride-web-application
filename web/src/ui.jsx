@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
+import { fetchImageUrl } from "./api.js";
 
 const base = import.meta.env.BASE_URL;
 
@@ -142,3 +143,39 @@ export function Bars({ rows, value, label, fmt = (v) => v, color }) {
 }
 
 export const Score = ({ v }) => (v == null ? <span className="muted">{"—"}</span> : <span className="num">{"★"} {v}</span>);
+
+/** Authenticated image component: fetches protected /api/... images with JWT and handles loading/error states. */
+export function AuthImage({ src, alt, className = "", style = {}, fallback = null, onClick }) {
+  const [url, setUrl] = useState("");
+  const [err, setErr] = useState(false);
+  const [loading, setLoading] = useState(Boolean(src));
+
+  useEffect(() => {
+    if (!src) { setUrl(""); setErr(false); setLoading(false); return undefined; }
+    let alive = true;
+    let objUrl = "";
+    setLoading(true);
+    setErr(false);
+    fetchImageUrl(src)
+      .then((u) => {
+        if (!alive) { URL.revokeObjectURL(u); return; }
+        objUrl = u;
+        setUrl(u);
+        setLoading(false);
+      })
+      .catch(() => {
+        if (!alive) return;
+        setErr(true);
+        setLoading(false);
+      });
+    return () => {
+      alive = false;
+      if (objUrl) URL.revokeObjectURL(objUrl);
+    };
+  }, [src]);
+
+  if (!src) return fallback;
+  if (loading) return fallback ?? <span className="small muted">Loading image…</span>;
+  if (err || !url) return fallback ?? <span className="small error">Unable to load image</span>;
+  return <img src={url} alt={alt} className={className} style={style} onClick={onClick} />;
+}

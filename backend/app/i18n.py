@@ -215,6 +215,12 @@ M = {
         "Kannada": "ದಯವಿಟ್ಟು ಪಟ್ಟಿಯಿಂದ ತ್ಯಾಜ್ಯದ ಪ್ರಕಾರವನ್ನು ಆಯ್ಕೆಮಾಡಿ.",
         "Tamil": "தயவுசெய்து பட்டியலிலிருந்து கழிவு வகையைத் தேர்ந்தெடுங்கள்.",
     },
+    "mat_button": {
+        "English": "Choose waste",
+        "Hindi": "कचरा चुनें",
+        "Kannada": "ತ್ಯಾಜ್ಯ ಆರಿಸಿ",
+        "Tamil": "கழிவைத் தேர்க",
+    },
     "mat_more": {
         "English": "Added: {added}. Add another type, or tap Done.",
         "Hindi": "जोड़ा गया: {added}। एक और प्रकार जोड़ें, या 'हो गया' दबाएँ।",
@@ -313,16 +319,28 @@ M = {
         "Tamil": "{day} அன்று பிக்அப். எந்த நேரம் வசதி? ஒரு நேரத்தைத் தேர்ந்தெடுக்கவும்.",
     },
     "photo_ask": {
-        "English": "Please send a photo of the waste, so the collector knows what to bring. Tap the \U0001F4CE (attach) or camera icon in WhatsApp to send it.",
-        "Hindi": "कृपया कचरे की फ़ोटो भेजें, ताकि संग्राहक को पता रहे क्या लाना है। WhatsApp में \U0001F4CE (अटैच) या कैमरा आइकन दबाकर भेजें।",
-        "Kannada": "ಸಂಗ್ರಾಹಕರಿಗೆ ಏನು ತರಬೇಕೆಂದು ತಿಳಿಯಲು ತ್ಯಾಜ್ಯದ ಫೋಟೋ ಕಳುಹಿಸಿ. WhatsApp ನಲ್ಲಿ \U0001F4CE (ಲಗತ್ತು) ಅಥವಾ ಕ್ಯಾಮೆರಾ ಐಕಾನ್ ಒತ್ತಿ ಕಳುಹಿಸಿ.",
-        "Tamil": "சேகரிப்பாளருக்கு என்ன கொண்டுவர வேண்டும் எனத் தெரிய கழிவின் புகைப்படத்தை அனுப்புங்கள். WhatsApp-இல் \U0001F4CE (இணைப்பு) அல்லது கேமரா ஐகானைத் தட்டி அனுப்புங்கள்.",
+        "English": "Please upload a clear photo of your waste material. This helps our collection team understand what equipment and vehicle to bring.\n\nTap the attachment (\U0001F4CE) or camera icon in WhatsApp to select or capture a photo.",
+        "Hindi": "कृपया अपने कचरे की एक साफ़ फ़ोटो अपलोड करें। इससे हमारी संग्रह टीम को यह समझने में मदद मिलती है कि कौन-सा उपकरण और वाहन लाना है।\n\nफ़ोटो चुनने या खींचने के लिए WhatsApp में अटैचमेंट (\U0001F4CE) या कैमरा आइकन दबाएँ।",
+        "Kannada": "ದಯವಿಟ್ಟು ನಿಮ್ಮ ತ್ಯಾಜ್ಯದ ಸ್ಪಷ್ಟ ಫೋಟೋವನ್ನು ಅಪ್‌ಲೋಡ್ ಮಾಡಿ. ಯಾವ ಉಪಕರಣ ಮತ್ತು ವಾಹನ ತರಬೇಕೆಂದು ತಿಳಿಯಲು ಇದು ನಮ್ಮ ಸಂಗ್ರಹ ತಂಡಕ್ಕೆ ಸಹಾಯ ಮಾಡುತ್ತದೆ.\n\nಫೋಟೋ ಆಯ್ಕೆಮಾಡಲು ಅಥವಾ ತೆಗೆಯಲು WhatsApp ನಲ್ಲಿ ಅಟ್ಯಾಚ್‌ಮೆಂಟ್ (\U0001F4CE) ಅಥವಾ ಕ್ಯಾಮೆರಾ ಐಕಾನ್ ಒತ್ತಿ.",
+        "Tamil": "தயவுசெய்து உங்கள் கழிவுப் பொருளின் தெளிவான புகைப்படத்தைப் பதிவேற்றவும். எந்தக் கருவி மற்றும் வாகனத்தைக் கொண்டுவர வேண்டும் என்பதை அறிய இது எங்கள் சேகரிப்புக் குழுவுக்கு உதவுகிறது.\n\nபுகைப்படத்தைத் தேர்ந்தெடுக்க அல்லது எடுக்க WhatsApp-இல் இணைப்பு (\U0001F4CE) அல்லது கேமரா ஐகானைத் தட்டவும்.",
     },
     "photo_retry": {
-        "English": "Please send a photo of the waste (tap \U0001F4CE or the camera icon). Type 0 for the menu.",
-        "Hindi": "कृपया कचरे की फ़ोटो भेजें (\U0001F4CE या कैमरा आइकन दबाएँ)। मेनू के लिए 0 लिखें।",
-        "Kannada": "ದಯವಿಟ್ಟು ತ್ಯಾಜ್ಯದ ಫೋಟೋ ಕಳುಹಿಸಿ (\U0001F4CE ಅಥವಾ ಕ್ಯಾಮೆರಾ ಐಕಾನ್ ಒತ್ತಿ). ಮೆನುಗಾಗಿ 0 ಬರೆಯಿರಿ.",
-        "Tamil": "தயவுசெய்து கழிவின் புகைப்படத்தை அனுப்புங்கள் (\U0001F4CE அல்லது கேமரா ஐகானைத் தட்டவும்). மெனுவுக்கு 0 என்று எழுதுங்கள்.",
+        "English": "Please send a valid photo (JPG, PNG, or WebP, up to 10 MB) using WhatsApp's attachment (\U0001F4CE) or camera button. Type 0 for the menu.",
+        "Hindi": "कृपया WhatsApp के अटैचमेंट (\U0001F4CE) या कैमरा बटन का उपयोग करके एक मान्य फ़ोटो (JPG, PNG या WebP, अधिकतम 10 MB) भेजें। मेनू के लिए 0 लिखें।",
+        "Kannada": "ದಯವಿಟ್ಟು WhatsApp ನ ಅಟ್ಯಾಚ್‌ಮೆಂಟ್ (\U0001F4CE) ಅಥವಾ ಕ್ಯಾಮೆರಾ ಬಟನ್ ಬಳಸಿ ಮಾನ್ಯವಾದ ಫೋಟೋ (JPG, PNG ಅಥವಾ WebP, ಗರಿಷ್ಠ 10 MB) ಕಳುಹಿಸಿ. ಮೆನುಗಾಗಿ 0 ಬರೆಯಿರಿ.",
+        "Tamil": "தயவுசெய்து WhatsApp-இன் இணைப்பு (\U0001F4CE) அல்லது கேமரா பொத்தானைப் பயன்படுத்தி சரியான புகைப்படத்தை (JPG, PNG அல்லது WebP, அதிகபட்சம் 10 MB) அனுப்பவும். மெனுவுக்கு 0 என்று எழுதுங்கள்.",
+    },
+    "photo_failed_retry": {
+        "English": "We couldn't receive your photo successfully. Please try uploading it again using WhatsApp's attachment or camera button.",
+        "Hindi": "हम आपकी फ़ोटो सफलतापूर्वक प्राप्त नहीं कर सके। कृपया WhatsApp के अटैचमेंट या कैमरा बटन का उपयोग करके इसे फिर से अपलोड करने का प्रयास करें।",
+        "Kannada": "ನಿಮ್ಮ ಫೋಟೋವನ್ನು ಯಶಸ್ವಿಯಾಗಿ ಸ್ವೀಕರಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ದಯವಿಟ್ಟು WhatsApp ನ ಅಟ್ಯಾಚ್‌ಮೆಂಟ್ ಅಥವಾ ಕ್ಯಾಮೆರಾ ಬಟನ್ ಬಳಸಿ ಮತ್ತೆ ಅಪ್‌ಲೋಡ್ ಮಾಡಲು ಪ್ರಯತ್ನಿಸಿ.",
+        "Tamil": "உங்கள் புகைப்படத்தை வெற்றிகரமாகப் பெற முடியவில்லை. WhatsApp-இன் இணைப்பு அல்லது கேமரா பொத்தானைப் பயன்படுத்தி மீண்டும் பதிவேற்ற முயற்சிக்கவும்.",
+    },
+    "photo_added": {
+        "English": "Photo added to your pickup request. Please continue with the step above.",
+        "Hindi": "फ़ोटो आपके पिकअप अनुरोध में जोड़ दी गई है। कृपया ऊपर दिए गए चरण को जारी रखें।",
+        "Kannada": "ನಿಮ್ಮ ಪಿಕಪ್ ವಿನಂತಿಗೆ ಫೋಟೋ ಸೇರಿಸಲಾಗಿದೆ. ದಯವಿಟ್ಟು ಮೇಲಿನ ಹಂತವನ್ನು ಮುಂದುವರಿಸಿ.",
+        "Tamil": "உங்கள் பிக்கப் கோரிக்கையில் புகைப்படம் சேர்க்கப்பட்டது. மேலே உள்ள படியைத் தொடரவும்.",
     },
     "check": {
         "English": "Please check your request:\n{lines}",
@@ -379,6 +397,12 @@ M = {
         "Hindi": "{partner} से {collector} ({ccode}) {when} को आपका कचरा लेने आएँगे।\nआपका OTP {otp} है। पहुँचने पर यह {first} को बताएँ।\nपहचान पत्र और सुरक्षा किट देखें।",
         "Kannada": "{partner} ನಿಂದ {collector} ({ccode}) {when} ರಂದು ನಿಮ್ಮ ತ್ಯಾಜ್ಯ ಸಂಗ್ರಹಿಸಲು ಬರುತ್ತಾರೆ.\nನಿಮ್ಮ OTP {otp}. ಅವರು ಬಂದಾಗ {first} ಅವರಿಗೆ ತಿಳಿಸಿ.\nಗುರುತಿನ ಚೀಟಿ ಮತ್ತು ಸುರಕ್ಷತಾ ಕಿಟ್ ಗಮನಿಸಿ.",
         "Tamil": "{partner} இலிருந்து {collector} ({ccode}) {when} அன்று உங்கள் கழிவை சேகரிக்க வருவார்.\nஉங்கள் OTP {otp}. அவர் வந்ததும் {first} இடம் சொல்லுங்கள்.\nஅடையாள அட்டை மற்றும் பாதுகாப்புக் கருவியைப் பாருங்கள்.",
+    },
+    "collector_photo_caption": {
+        "English": "Your collector: {collector} ({ccode}), {partner}. Scheduled for {when}.",
+        "Hindi": "आपके संग्रहकर्ता: {collector} ({ccode}), {partner}। समय: {when}।",
+        "Kannada": "ನಿಮ್ಮ ಸಂಗ್ರಹಕಾರರು: {collector} ({ccode}), {partner}. ಸಮಯ: {when}.",
+        "Tamil": "உங்கள் சேகரிப்பாளர்: {collector} ({ccode}), {partner}. நேரம்: {when}.",
     },
     "newotp_wa": {
         "English": "Your new OTP for pickup {code} is {otp}. Please give it to {first} when they arrive.",

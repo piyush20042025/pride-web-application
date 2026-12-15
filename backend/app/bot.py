@@ -3,6 +3,7 @@
 Fixed menus, plus FAQ answers standing in for the AI. All wording is in i18n.py.
 """
 import json
+import os
 from datetime import date, datetime, timedelta
 
 from sqlalchemy import select
@@ -11,7 +12,7 @@ from sqlalchemy.orm import Session
 from . import i18n as I
 from . import services as S
 from . import wa_gateway
-from .models import Event, Household, Material, Message, Request, RequestItem, Send, Zone
+from .models import Event, Household, Material, Message, Request, RequestItem, RequestPhoto, Send, Zone
 
 LANGS = I.LANGS
 AGES = I.OPTIONS["ages"]["English"]
@@ -37,13 +38,15 @@ def say(db, hh, key, options_key=None, **kw):
               list_button=button)
 
 
-def handle(db: Session, hh: Household, text: str, kind: str = "text"):
+def handle(db: Session, hh: Household, text: str, kind: str = "text", *,
+           photo_id: int | None = None, media_url: str = "", wa_message_id: str = "", photo_failed: bool = False,
+           flow_json: dict | None = None, flow_meta: dict | None = None):
     """Process one incoming message and write the replies. The caller commits."""
     text = (text or "").strip()
     if kind not in ("text", "photo"):
         kind = "text"
     db.add(Message(household_id=hh.id, direction="in", body=text if kind == "text" else "Photo",
-                   kind=kind, options="[]", created_at=S.now()))
+                   kind=kind, media_url=media_url, wa_message_id=wa_message_id, options="[]", created_at=S.now()))
     idle = hh.last_seen_at and S.now() - hh.last_seen_at > timedelta(minutes=60)
     hh.last_seen_at = S.now()
     data = json.loads(hh.chat_data or "{}")
@@ -62,6 +65,40 @@ def handle(db: Session, hh: Household, text: str, kind: str = "text"):
     if (low in ("0", "menu", "hi", "hello") or (not text.isdigit() and I.choose(text, "faq_more", hh.language) == "Menu")) \
             and hh.consent_service_at and state not in ("questions", "language", "change_language"):
         return menu(db, hh, greet=low in ("hi", "hello"))
+
+    # Allow attaching additional waste photos during an active booking before confirmation
+    if kind == "photo" and photo_id is not None and state in ("p_address", "p_address_text", "p_zone", "p_date", "p_time", "p_confirm"):
+        ids = list(data.get("photo_ids") or [])
+        if photo_id not in ids:
+            ids.append(photo_id)
+        data["photo_ids"] = ids
+        data["photo"] = True
+        save(hh, state, data)
+        if state == "p_confirm":
+            return show_summary(db, hh, data)
+        return say(db, hh, "photo_added")
+
+    if state == "p_photo":
+        return p_photo(db, hh, text, data, kind, photo_id=photo_id, photo_failed=photo_failed)
+
+    # Allow attaching a waste photo after a pickup request has already been created
+    if kind == "photo" and photo_id is not None and not state.startswith("p_"):
+        open_req = db.scalar(
+            select(Request)
+            .where(Request.household_id == hh.id, Request.status.in_(("new", "with_partner", "assigned")))
+            .order_by(Request.id.desc())
+        )
+        rp = db.get(RequestPhoto, photo_id)
+        if open_req and rp and rp.household_id == hh.id and rp.request_id is None:
+            rp.request_id = open_req.id
+            open_req.has_photo = True
+            S.log(db, open_req, hh.name or hh.phone, "Sent a waste photo on WhatsApp", kind="Request", who="household")
+            return say(db, hh, "photo_added")
+
+    if state == "p_materials":
+        return p_materials(db, hh, text, data, kind, flow_json=flow_json)
+    if state == "p_date":
+        return p_date(db, hh, text, data, kind, flow_json=flow_json)
 
     step = STEPS.get(state, start)
     step(db, hh, text, data, kind)
@@ -192,7 +229,8 @@ def menu_choice(db, hh, text, data, kind):
         return say(db, hh, "tap_choice", "menu")
     if c == "Request a pickup":
         mats = list(db.scalars(select(Material).order_by(Material.id)))
-        S.bot_say(db, hh, I.t(hh.language, "mat_ask"), [I.material(hh.language, m.name) for m in mats])
+        S.bot_say(db, hh, I.t(hh.language, "mat_ask"), [I.material(hh.language, m.name) for m in mats],
+                  flow=material_flow_for(hh.language, mats))
         return save(hh, "p_materials", {"materials": []})
     if c == "Track my request":
         r = db.scalar(select(Request).where(Request.household_id == hh.id).order_by(Request.id.desc()))
@@ -281,10 +319,70 @@ def material_lists(db, lang):
     return mats, [m.name for m in mats], [I.material(lang, m.name) for m in mats]
 
 
-def p_materials(db, hh, text, data, kind):
-    """Pick waste types one after another: each tap adds a type, then the household adds more or taps Done."""
+def material_flow_for(lang: str, mats: list[Material]) -> dict | None:
+    items = [{"id": str(m.id), "title": I.material(lang, m.name)} for m in mats]
+    return wa_gateway.material_flow(I.t(lang, "mat_button"), items)
+
+
+def _extract_material_tokens(flow_json: dict) -> list[str]:
+    """Extract selected material identifiers from a Material Flow nfm_reply JSON."""
+    env_field = os.getenv("WA_MATERIAL_FLOW_FIELD", "").strip()
+    keys = ([env_field] if env_field else []) + [
+        "selected_materials", "materials", "material_ids", "material", "items",
+    ]
+    raw = None
+    for k in keys:
+        if k and k in flow_json:
+            raw = flow_json[k]
+            break
+    if raw is None:
+        return []
+    if isinstance(raw, list):
+        out: list[str] = []
+        for item in raw:
+            if isinstance(item, dict):
+                val = item.get("id") or item.get("value") or item.get("title") or item.get("name") or ""
+                if str(val).strip():
+                    out.append(str(val).strip())
+            elif str(item).strip():
+                out.append(str(item).strip())
+        return out
+    if isinstance(raw, str):
+        return [p.strip() for p in raw.split(",") if p.strip()]
+    return [str(raw).strip()] if str(raw).strip() else []
+
+
+def _extract_date_str(flow_json: dict) -> str:
+    """Extract pickup date string from a Date Flow nfm_reply JSON."""
+    env_field = os.getenv("WA_DATE_FLOW_FIELD", "").strip()
+    keys = ([env_field] if env_field else []) + [
+        "pickup_date", "date", "selected_date", "preferred_date",
+    ]
+    for k in keys:
+        if k and k in flow_json and str(flow_json[k]).strip():
+            return str(flow_json[k]).strip()
+    return ""
+
+
+def p_materials(db, hh, text, data, kind, *, flow_json: dict | None = None):
+    """Pick waste types via WASTE_MATERIAL_SELECTION Flow or interactive list/text."""
     lang = hh.language
     mats = list(db.scalars(select(Material).order_by(Material.id)))
+    if flow_json is not None:
+        tokens = _extract_material_tokens(flow_json)
+        by_key: dict[str, int] = {}
+        for m in mats:
+            by_key[str(m.id)] = m.id
+            by_key[m.code.lower()] = m.id
+            by_key[m.name.lower()] = m.id
+            by_key[I.material(lang, m.name).lower()] = m.id
+        matched = [by_key.get(tok.lower()) for tok in tokens]
+        if not matched or None in matched:
+            return S.bot_say(db, hh, I.t(lang, "mat_retry"), [I.material(lang, m.name) for m in mats],
+                             flow=material_flow_for(lang, mats))
+        data["materials"] = sorted(set(matched))
+        return ask_qty(db, hh, data)
+
     picked = list(data.get("materials", []))
     left = [m for m in mats if m.id not in picked]
     english, shown = [m.name for m in left], [I.material(lang, m.name) for m in left]
@@ -293,7 +391,8 @@ def p_materials(db, hh, text, data, kind):
     whole = I.choose(text, (english, shown), lang)
     parts = [whole] if whole else [I.choose(p.strip(), (english, shown), lang) for p in text.split(",") if p.strip()]
     if not parts or None in parts:
-        return S.bot_say(db, hh, I.t(lang, "mat_retry"), shown)
+        return S.bot_say(db, hh, I.t(lang, "mat_retry"), shown,
+                         flow=material_flow_for(lang, mats) if not picked else None)
     finished = "Done" in parts or len(parts) > 1  # several typed at once, like 1,3, means they are done choosing
     picked += [next(m.id for m in left if m.name == o) for o in parts if o != "Done"]
     data["materials"] = picked = sorted(set(picked))
@@ -341,7 +440,7 @@ def p_qty(db, hh, text, data, kind):
     if kg < MIN_KG:
         say(db, hh, "too_little", "yesno")
         return save(hh, "p_drive", data)
-    say(db, hh, "photo_ask")  # the photo comes right after the quantities; address, date and time follow
+    say(db, hh, "photo_ask")  # mandatory waste photo before address, date and time
     save(hh, "p_photo", data)
 
 
@@ -443,21 +542,28 @@ def ask_date(db, hh, data):
     save(hh, "p_date", data)
 
 
-def p_date(db, hh, text, data, kind):
+def p_date(db, hh, text, data, kind, *, flow_json: dict | None = None):
     lang = hh.language
     days = pickup_days()
     picked = None
-    for label, d in date_options(lang) + date_options():
-        if text.strip().lower() == label.lower():
-            picked = d
-    if picked is None and text.strip().isdigit() and 1 <= int(text) <= DATE_LIST_DAYS:
-        picked = days[int(text) - 1]
-    picked = picked or parse_date(text)
+    if flow_json is not None:
+        raw_date = _extract_date_str(flow_json)
+        picked = parse_date(raw_date)
+        if picked is None:
+            return S.bot_say(db, hh, I.t(lang, "date_retry", first=I.day_label(lang, days[0]), last=I.day_label(lang, days[-1])),
+                             [o for o, _ in date_options(lang)], flow=flow_for(hh, days))
+    else:
+        for label, d in date_options(lang) + date_options():
+            if text.strip().lower() == label.lower():
+                picked = d
+        if picked is None and text.strip().isdigit() and 1 <= int(text) <= DATE_LIST_DAYS:
+            picked = days[int(text) - 1]
+        picked = picked or parse_date(text)
     if picked is None:
         return S.bot_say(db, hh, I.t(lang, "tap_choice"), [o for o, _ in date_options(lang)], flow=flow_for(hh, days))
     if not days[0] <= picked <= days[-1]:
         return S.bot_say(db, hh, I.t(lang, "date_retry", first=I.day_label(lang, days[0]), last=I.day_label(lang, days[-1])),
-                         [o for o, _ in date_options(lang)])
+                         [o for o, _ in date_options(lang)], flow=flow_for(hh, days))
     data["date"] = picked.isoformat()
     ask_time(db, hh, data)
 
@@ -482,9 +588,18 @@ def p_time(db, hh, text, data, kind):
     show_summary(db, hh, data)
 
 
-def p_photo(db, hh, text, data, kind):
-    if kind != "photo":  # the pickup needs a photo; typing 0 still goes back to the menu
+def p_photo(db, hh, text, data, kind, *, photo_id: int | None = None, photo_failed: bool = False):
+    if photo_failed:
+        return say(db, hh, "photo_failed_retry")
+    if kind != "photo" or photo_id is None:
         return say(db, hh, "photo_retry")
+    rp = db.get(RequestPhoto, photo_id)
+    if not rp or rp.household_id != hh.id:
+        return say(db, hh, "photo_failed_retry")
+    ids = list(data.get("photo_ids") or [])
+    if photo_id not in ids:
+        ids.append(photo_id)
+    data["photo_ids"] = ids
     data["photo"] = True
     ask_address(db, hh, data)
 
@@ -501,8 +616,9 @@ def show_summary(db, hh, data):
     lines += [
         f"• {data['address']}, {zone.name}",
         f"• {data.get('slot_label') or I.when(lang, datetime.fromisoformat(data['slot']))}",
-        f"• {I.t(lang, 'photo_attached')}",
     ]
+    if data.get("photo"):
+        lines.append(f"• {I.t(lang, 'photo_attached')}")
     say(db, hh, "check", "confirm", lines="\n".join(lines))
     save(hh, "p_confirm", data)
 
@@ -514,9 +630,18 @@ def p_confirm(db, hh, text, data, kind):
         return menu(db, hh)
     if c != "Confirm":
         return say(db, hh, "tap_choice", "confirm")
+    # Mandatory photo enforcement: do not create a booking without at least one saved RequestPhoto
+    valid_photos = [
+        rp for pid in (data.get("photo_ids") or [])
+        if (rp := db.get(RequestPhoto, pid)) is not None and rp.household_id == hh.id and rp.request_id is None
+    ]
+    if not valid_photos:
+        data["photo"] = False
+        say(db, hh, "photo_ask")
+        return save(hh, "p_photo", data)
     req = Request(code=S.next_code(db, Request, "REQ-", 4501), household_id=hh.id, zone_id=data["zone_id"],
                   address=data["address"], est_kg=data["est_kg"], preferred_at=datetime.fromisoformat(data["slot"]),
-                  has_photo=data.get("photo", False), status="new", created_at=S.now(),
+                  has_photo=True, status="new", created_at=S.now(),
                   lat=hh.lat if hh.zone_id == data["zone_id"] else None, lng=hh.lng if hh.zone_id == data["zone_id"] else None)
     req.items = [RequestItem(material_id=m) for m in data["materials"]]
     qty = data.get("qty") or {}
@@ -524,6 +649,9 @@ def p_confirm(db, hh, text, data, kind):
         names = {m.id: m.name for m in db.scalars(select(Material))}
         req.note = "; ".join(f"{names[m]}: about {qty[str(m)]:g} kg" for m in data["materials"] if str(m) in qty)[:255]
     db.add(req)
+    db.flush()
+    for rp in valid_photos:
+        rp.request_id = req.id
     db.flush()
     db.refresh(req)
     S.log(db, req, hh.name or hh.phone, "Requested a pickup on WhatsApp", kind="Request", who="household")

@@ -20,7 +20,7 @@ from sqlalchemy.orm import Session
 from . import services as S
 from .auth import collector_user
 from .db import get_db
-from .main import PHOTO_MAX_BYTES, PHOTO_TYPES, UPLOADS, WeighIn, checked_weights, iso, trip_out
+from .main import PHOTO_MAX_BYTES, PHOTO_TYPES, UPLOADS, WeighIn, abort404, checked_weights, iso, photo_out, trip_out
 from .models import Assignment, Collector, Rating, Request, User
 
 router = APIRouter(prefix="/api/collector", tags=["Collector app"])
@@ -47,6 +47,9 @@ def pickup_out(db: Session, r: Request, detail: bool = False) -> dict:
         "otp_tries": r.otp_tries or 0, "otp_locked": bool(r.otp_locked), "otp_ok": r.otp_ok_at is not None,
         "otp_tries_left": max(0, S.setting(db, "otp_tries") - (r.otp_tries or 0)),
         "total_kg": r.total_kg, "pickup_photo": r.pickup_photo,
+        "has_photo": r.has_photo or bool(r.photos),
+        "household_photos": [photo_out(p) for p in r.photos],
+        "collector_photo": f"/api/collectors/{r.collector.id}/photo" if r.collector and r.collector.photo else "",
         "weighed": [{"material": w.material.name, "material_id": w.material_id, "kg": w.kg} for w in r.weighed],
         "rating": {"punctuality": r.rating.punctuality, "behaviour": r.rating.behaviour} if r.rating else None,
     }
@@ -108,6 +111,12 @@ def pickups(scope: str = "open", user: User = Depends(collector_user), db: Sessi
 @router.get("/pickups/{rid}", summary="One of my pickups")
 def pickup(rid: int, user: User = Depends(collector_user), db: Session = Depends(get_db)):
     return pickup_out(db, mine(db, rid, user), detail=True)
+
+
+@router.get("/pickups/{rid}/photos", summary="Household waste photos for one of my pickups")
+def pickup_photos(rid: int, user: User = Depends(collector_user), db: Session = Depends(get_db)):
+    r = mine(db, rid, user)
+    return [photo_out(p) for p in r.photos]
 
 
 @router.post("/pickups/{rid}/acknowledge", summary="\"I'll collect this\": the household gets my name and an OTP on WhatsApp")

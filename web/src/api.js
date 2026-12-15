@@ -65,6 +65,15 @@ export async function api(path, { method = "GET", body } = {}) {
 
 export const uploadsUrl = (p) => (p ? `${import.meta.env.BASE_URL.replace(/\/$/, "")}${p}` : "");
 
+/** Fetch a protected image with JWT auth and return a revocable object URL. */
+export async function fetchImageUrl(path) {
+  if (!path) return "";
+  const rel = path.startsWith("/api/") ? path.slice(4) : path;
+  const res = await authed(rel);
+  if (!res.ok) throw new Error("The image couldn't be loaded.");
+  return URL.createObjectURL(await res.blob());
+}
+
 /** Upload a form with a file (multipart). */
 export async function upload(path, form) {
   const res = await authed(path, { method: "POST", body: form });

@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { api } from "../api.js";
-import { ago, can, Card, fmtDate, fmtWhen, kg, Kpi, Modal, Pill, Score, usePoll } from "../ui.jsx";
+import { api, upload } from "../api.js";
+import { ago, AuthImage, can, Card, fmtDate, fmtWhen, kg, Kpi, Modal, Pill, Score, usePoll } from "../ui.jsx";
 
 export function Partners() {
   const [rows, reload] = usePoll(() => api("/partners"), 15000);
@@ -72,7 +72,20 @@ export function PartnerDetail() {
             <tbody>
               {p.collector_list.map((c) => (
                 <tr key={c.id}>
-                  <td><b>{c.name}</b>{!c.active && <> <Pill status="cancelled">Switched off</Pill></>}<div className="sub">{c.code} · joined {fmtDate(c.joined_on)}</div></td>
+                  <td>
+                    <div className="row" style={{ gap: 10, flexWrap: "nowrap", alignItems: "center" }}>
+                      {c.photo ? (
+                        <AuthImage src={c.photo} alt={c.name} style={{ width: 34, height: 34, borderRadius: "50%", objectFit: "cover", flex: "none", border: "1px solid var(--line)" }}
+                          fallback={<span style={{ width: 34, height: 34, borderRadius: "50%", background: "var(--bg)", display: "inline-grid", placeItems: "center", fontSize: 12, fontWeight: 600, flex: "none" }}>{c.name.slice(0, 1)}</span>} />
+                      ) : (
+                        <span style={{ width: 34, height: 34, borderRadius: "50%", background: "var(--bg)", border: "1px solid var(--line)", display: "inline-grid", placeItems: "center", fontSize: 12, fontWeight: 600, flex: "none", color: "var(--muted)" }}>{c.name.slice(0, 1)}</span>
+                      )}
+                      <div>
+                        <b>{c.name}</b>{!c.active && <> <Pill status="cancelled">Switched off</Pill></>}
+                        <div className="sub">{c.code} · joined {fmtDate(c.joined_on)}</div>
+                      </div>
+                    </div>
+                  </td>
                   <td>{c.phone}</td>
                   <td>{c.username ? <>{c.username}<div className="sub">{c.last_seen_at ? `seen ${ago(c.last_seen_at)}` : "never signed in"}</div></> : <span className="muted">None</span>}</td>
                   <td className="num">{c.pickups}{c.upcoming ? <div className="sub">{c.upcoming} upcoming</div> : null}</td>
@@ -137,6 +150,10 @@ function PartnerForm({ p, onClose, onSaved }) {
   );
 }
 
+const PHOTO_ACCEPT = ".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp";
+const PHOTO_MAX_BYTES = 10 * 1024 * 1024;
+const PHOTO_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
+
 /** Register or edit a collector. Collectors use the mobile app; they are also reached on WhatsApp at this number. */
 function CollectorForm({ c, onClose, onSaved }) {
   const [meta] = usePoll(() => api("/meta"), 0);
@@ -145,21 +162,88 @@ function CollectorForm({ c, onClose, onSaved }) {
     name: c.name || "", phone: c.phone || "", address: c.address || "", zone_id: c.zone_id || "", zone2_id: c.zone2_id || "",
     id_verified: c.id_verified ?? false, kit_issued: c.kit_issued ?? false, active: c.active ?? true,
   });
+  const [photoFile, setPhotoFile] = useState(null);
+  const [previewUrl, setPreviewUrl] = useState("");
+  const [removePhoto, setRemovePhoto] = useState(false);
+  const [savedId, setSavedId] = useState(c.id || null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!photoFile) { setPreviewUrl(""); return undefined; }
+    const u = URL.createObjectURL(photoFile);
+    setPreviewUrl(u);
+    return () => URL.revokeObjectURL(u);
+  }, [photoFile]);
+
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
+
+  function onSelectPhoto(e) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const ext = file.name.split(".").pop()?.toLowerCase() || "";
+    if (!PHOTO_TYPES.has(file.type) && !["jpg", "jpeg", "png", "webp"].includes(ext)) {
+      setError("Unsupported image format. Please choose a JPG, JPEG, PNG or WebP file.");
+      e.target.value = "";
+      return;
+    }
+    if (file.size > PHOTO_MAX_BYTES) {
+      setError("Collector profile photo must be 10 MB or smaller.");
+      e.target.value = "";
+      return;
+    }
+    setError("");
+    setPhotoFile(file);
+    setRemovePhoto(false);
+  }
+
   async function submit(e) {
     e.preventDefault();
     if (!f.zone_id) return setError("Choose the collector's main zone.");
     if (editing && c.active && !f.active && !window.confirm(`Switch off ${c.name}? They won't be offered for new pickups.`)) return;
-    const body = { ...f, zone_id: Number(f.zone_id), zone2_id: f.zone2_id ? Number(f.zone2_id) : null, ...(editing ? {} : { partner_id: c.partner_id }) };
+    const body = { ...f, zone_id: Number(f.zone_id), zone2_id: f.zone2_id ? Number(f.zone2_id) : null, ...(savedId ? {} : { partner_id: c.partner_id }) };
     setBusy(true); setError("");
-    try { await api(editing ? `/collectors/${c.id}` : "/collectors", { method: editing ? "PUT" : "POST", body }); onSaved(); }
-    catch (err) { setError(err.message); } finally { setBusy(false); }
+    try {
+      const targetId = savedId;
+      const saved = await api(targetId ? `/collectors/${targetId}` : "/collectors", { method: targetId ? "PUT" : "POST", body });
+      if (!savedId) setSavedId(saved.id);
+      if (photoFile) {
+        const form = new FormData();
+        form.append("file", photoFile);
+        await upload(`/collectors/${saved.id}/photo`, form);
+      } else if (editing && removePhoto && c.photo) {
+        await api(`/collectors/${saved.id}/photo`, { method: "DELETE" });
+      }
+      onSaved();
+    } catch (err) { setError(err.message); } finally { setBusy(false); }
   }
+  const showExisting = editing && c.photo && !photoFile && !removePhoto;
   return (
     <Modal title={editing ? `Edit ${c.name}` : "Register a collector"} onClose={onClose}>
       <form className="stack" onSubmit={submit}>
+        <div className="field">
+          <span>Collector Profile Photo</span>
+          <div className="row" style={{ gap: 12, alignItems: "center" }}>
+            {previewUrl ? (
+              <img src={previewUrl} alt="Selected preview" style={{ width: 64, height: 64, borderRadius: "50%", objectFit: "cover", border: "1px solid var(--line)" }} />
+            ) : showExisting ? (
+              <AuthImage src={c.photo} alt={c.name} style={{ width: 64, height: 64, borderRadius: "50%", objectFit: "cover", border: "1px solid var(--line)" }} />
+            ) : (
+              <span style={{ width: 64, height: 64, borderRadius: "50%", background: "var(--bg)", border: "1px dashed var(--line)", display: "inline-grid", placeItems: "center", fontSize: 11, color: "var(--muted)" }}>No photo</span>
+            )}
+            <div className="stack" style={{ gap: 6, flex: 1 }}>
+              <input id="col-photo" type="file" accept={PHOTO_ACCEPT} onChange={onSelectPhoto} disabled={busy} />
+              <div className="row" style={{ gap: 8 }}>
+                <span className="small muted">JPG, JPEG, PNG or WebP · max 10 MB</span>
+                {(photoFile || showExisting) && (
+                  <button type="button" className="btn sm danger" disabled={busy} onClick={() => { setPhotoFile(null); setRemovePhoto(true); }}>
+                    Remove photo
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
         <label className="field"><span>Full name</span><input id="col-name" value={f.name} onChange={set("name")} maxLength={80} /></label>
         <label className="field"><span>WhatsApp number</span><input id="col-phone" inputMode="tel" value={f.phone} onChange={set("phone")} placeholder="10 digits" /></label>
         <label className="field"><span>Address</span><input id="col-address" value={f.address} onChange={set("address")} maxLength={255} /></label>
@@ -174,7 +258,7 @@ function CollectorForm({ c, onClose, onSaved }) {
         {editing && <label className="row"><input id="col-active" type="checkbox" checked={f.active} onChange={(e) => setF({ ...f, active: e.target.checked })} /> Available for pickups</label>}
         {!editing && <div className="notice">An app sign-in is made from the collector's first name, with the password 123456. They change it in the app. It is listed on Settings, Users.</div>}
         {error && <div className="error">{error}</div>}
-        <div className="row"><button className="btn primary" disabled={busy}>{editing ? "Save changes" : "Register"}</button><button type="button" className="btn" onClick={onClose}>Cancel</button></div>
+        <div className="row"><button className="btn primary" disabled={busy}>{busy ? "Saving…" : editing ? "Save changes" : "Register"}</button><button type="button" className="btn" onClick={onClose}>Cancel</button></div>
       </form>
     </Modal>
   );

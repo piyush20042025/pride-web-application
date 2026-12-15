@@ -111,10 +111,12 @@ WHO = {"household": "household", "collector": "waste collector", "partner": "age
 
 
 def notify(db: Session, request: Request | None, channel: str, recipient_type: str, recipient: str, body: str,
-           at: datetime | None = None, name: str = ""):
+           at: datetime | None = None, name: str = "", *, status: str = "delivered",
+           wa_message_id: str = "", kind: str = ""):
     """Record a WhatsApp message the platform sends. Nothing is ever sent by SMS."""
     db.add(Notification(request_id=request.id if request else None, channel=channel, recipient_type=recipient_type,
-                        recipient=recipient, body=body, status="delivered", created_at=at or now()))
+                        recipient=recipient, body=body, status=status, created_at=at or now(),
+                        wa_message_id=wa_message_id, kind=kind))
     if channel == "whatsapp":
         short = body if len(body) <= 110 else body[:110] + "…"
         to = f"{name} ({WHO.get(recipient_type, recipient_type)}, {mask_phone(recipient)})" if name \
@@ -160,10 +162,11 @@ def alert(db: Session, kind: str, request: Request | None, message: str, partner
 
 
 def bot_say(db: Session, hh: Household, body: str, options: list[str] | None = None, kind: str = "text",
-            at: datetime | None = None, list_button: str | None = None, flow: dict | None = None):
+            at: datetime | None = None, list_button: str | None = None, flow: dict | None = None,
+            media_url: str = "", wa_message_id: str = "", send_gateway: bool = True):
     db.add(Message(household_id=hh.id, direction="out", body=body, options=json.dumps(options or []),
-                   kind=kind, created_at=at or now()))
-    if at is None:
+                   kind=kind, media_url=media_url, wa_message_id=wa_message_id, created_at=at or now()))
+    if at is None and send_gateway:
         from . import wa_gateway
         wa_gateway.push(hh.phone, body, options, list_button, flow)
 # ---------------------------------------------------------------- request lifecycle
@@ -266,9 +269,50 @@ def send_otp(db: Session, req: Request, key: str = "ack_wa") -> str:
     return code
 
 
+def send_collector_photo(db: Session, req: Request):
+    """Send the assigned collector's profile photo to the household on WhatsApp (never blocks OTP/acknowledge)."""
+    from . import media as M
+    from . import wa_gateway
+
+    c, hh = req.collector, req.household
+    if not c or not c.photo:
+        return
+    # Prevent duplicate collector photo notifications for the same request
+    already = db.scalar(select(Notification).where(
+        Notification.request_id == req.id,
+        Notification.kind == "collector_photo",
+        Notification.status.in_(("sent", "delivered")),
+    ))
+    if already:
+        return
+    p = M.resolve_private_path(c.photo)
+    if not p:
+        return
+    try:
+        data = p.read_bytes()
+        detected = M.detect_image_type(data)
+        if not detected:
+            return
+        _, mime = detected
+        caption = I.t(hh.language, "collector_photo_caption", collector=c.name, ccode=c.code,
+                      partner=c.partner.name, when=I.when(hh.language, req.scheduled_at))
+        res = wa_gateway.send_meta_image(hh.phone, data, mime, p.name, caption)
+        status = res["status"]  # "sent" | "failed" | "skipped"
+        notify(db, req, "whatsapp", "household", hh.phone, f"[Collector photo] {caption}",
+               name=hh.name or "Household", status=status, wa_message_id=res.get("wa_message_id", ""),
+               kind="collector_photo")
+        bot_say(db, hh, caption, kind="image", media_url=f"/api/collectors/{c.id}/photo",
+                wa_message_id=res.get("wa_message_id", ""), send_gateway=False)
+    except Exception:
+        # Never break collector acknowledgement or OTP delivery if photo sending fails
+        notify(db, req, "whatsapp", "household", hh.phone, "[Collector photo] Delivery failed",
+               name=hh.name or "Household", status="failed", kind="collector_photo")
+
+
 def acknowledge(db: Session, req: Request, user):
-    """The collector says "I'll collect this". The household gets the collector's name and the OTP."""
+    """The collector says "I'll collect this". The household gets the collector's photo, name and the OTP."""
     req.stage, req.acknowledged_at = "acknowledged", now()
+    send_collector_photo(db, req)
     send_otp(db, req)
     log(db, req, user.name, f"{user.name} acknowledged; OTP sent to the household on WhatsApp", kind="Pickup")
     push(db, partner_users(db, req.partner_id), f"{user.name} acknowledged {req.code}", "The household has the OTP.", req)
@@ -492,6 +536,8 @@ def refresh_late_alerts(db: Session):
         last_move = db.scalar(select(func.max(TripPoint.at)).where(TripPoint.trip_id == trip.id)) or trip.started_at
         if req and req.status == "assigned" and req.stage == "on_the_way" and last_move < still:
             alert(db, "stalled", req, f"{req.code}: {trip.collector.name} is on the way but has not moved since {last_move.strftime('%I:%M %p').lstrip('0')}")
+    from . import media as M
+    M.cleanup_staged_photos(db, at)
     db.commit()
 
 # ---------------------------------------------------------------- questionnaires and personas

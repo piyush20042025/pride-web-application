@@ -36,7 +36,27 @@ export function WhatsAppPhone() {
   async function send(t, kind = "text") {
     if (!t && kind === "text") return;
     setText("");
+    setError("");
     await api("/wa/send", { method: "POST", body: { phone: active, text: t, kind } });
+  }
+  async function sendPhoto(selected) {
+    if (!selected) return;
+    setError("");
+    if (selected.size > 10 * 1024 * 1024) {
+      setError("Photo must be 10 MB or smaller.");
+      return;
+    }
+    const form = new FormData();
+    form.append("phone", active);
+    form.append("file", selected);
+    const base = import.meta.env.VITE_API || `${import.meta.env.BASE_URL}api`;
+    try {
+      const res = await fetch(`${base}/wa/photo`, { method: "POST", body: form });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.detail || "Photo upload failed. Please try again.");
+    } catch (err) {
+      setError(err.message || "Network error uploading photo.");
+    }
   }
   async function startNew(e) {
     e.preventDefault();
@@ -77,7 +97,10 @@ export function WhatsAppPhone() {
             <div className="wa-body" ref={body}>
               {msgs.map((m) => (
                 <div key={m.id} className={`bubble ${m.direction}${m.kind === "template" || m.kind === "otp" ? " template" : ""}${m.kind === "otp" ? " otp" : ""}`}>
-                  {m.kind === "photo" ? "📷 Photo" : m.body}
+                  {m.media_url && (m.media_url.startsWith("/api/wa/photo/") ? (
+                    <img src={`${(import.meta.env.VITE_API || `${import.meta.env.BASE_URL}api`).replace(/\/api$/, "")}${m.media_url}`} alt="Uploaded waste" style={{ maxWidth: 200, borderRadius: 6, display: "block", marginBottom: m.body && m.body !== "Photo" ? 6 : 0 }} />
+                  ) : null)}
+                  {m.kind === "photo" ? (!m.media_url ? "📷 Photo" : "") : m.body}
                   {m.options.length > 0 && m === lastOut && (
                     <div className="opts">{m.options.map((o) => <button key={o} onClick={() => send(o)}>{o}</button>)}</div>
                   )}
@@ -86,9 +109,10 @@ export function WhatsAppPhone() {
               ))}
               {!msgs.length && <div className="bubble out">Say Hi to start.</div>}
             </div>
+            {error && <div className="error" style={{ margin: "4px 10px" }}>{error}</div>}
             <form className="wa-input" onSubmit={(e) => { e.preventDefault(); send(text.trim()); }}>
               <button type="button" className="ghost" title="Send a photo" aria-label="Send a photo" onClick={() => file.current.click()}>{"📷"}</button>
-              <input ref={file} type="file" accept="image/*" hidden onChange={() => { send("", "photo"); file.current.value = ""; }} />
+              <input ref={file} type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" hidden onChange={(e) => { sendPhoto(e.target.files?.[0]); e.target.value = ""; }} />
               <input id="wa-text" placeholder="Message" value={text} onChange={(e) => setText(e.target.value)} autoComplete="off" />
               <button aria-label="Send">{"➤"}</button>
             </form>

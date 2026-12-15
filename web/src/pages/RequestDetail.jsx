@@ -3,7 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import L from "leaflet";
 import { api, uploadsUrl } from "../api.js";
 import { addBasemap, dot, km, mins, roadRoute } from "../map.js";
-import { can, Card, fmtWhen, kg, Modal, Pill, StatusPills, usePoll } from "../ui.jsx";
+import { can, Card, fmtWhen, kg, Modal, Pill, StatusPills, usePoll, AuthImage } from "../ui.jsx";
 import { TimeLeft } from "./Requests.jsx";
 
 const CHANNEL = { whatsapp: "WhatsApp", app: "App notification" };
@@ -16,6 +16,7 @@ export default function RequestDetail() {
   const [error, setError] = useState("");
   const [cancelling, setCancelling] = useState(false);
   const [reason, setReason] = useState("");
+  const [previewPhoto, setPreviewPhoto] = useState(null);
 
   if (!r) return <main className="page"><div className="empty">Loading…</div></main>;
   const edit = can("requests", "edit");
@@ -95,12 +96,29 @@ export default function RequestDetail() {
               <dt>Address</dt><dd>{r.address}<br /><span className="muted">Zone {r.zone.no} · {r.zone.name}</span></dd>
               <dt>Waste</dt><dd>{r.materials.join(", ")}, about {kg(r.est_kg)}</dd>
               <dt>Preferred time</dt><dd>{fmtWhen(r.preferred_at)}</dd>
-              <dt>Photo from household</dt><dd>{r.has_photo ? "Yes, sent on WhatsApp" : "No"}</dd>
+              <dt>Photo from household</dt><dd>{r.household_photos?.length ? "Yes, sent on WhatsApp" : r.has_photo ? "Sent on WhatsApp (no image file saved)" : "No"}</dd>
               {r.partner && <><dt>Agency</dt><dd>{r.partner.name}</dd></>}
               {r.collector && <><dt>Collector</dt><dd>{r.collector.name} ({r.collector.code}) · {fmtWhen(r.scheduled_at)}</dd></>}
               {r.pickup_photo && <><dt>Pickup photo</dt><dd><a href={uploadsUrl(r.pickup_photo)} target="_blank" rel="noreferrer">Open photo</a></dd></>}
               {r.rating && <><dt>Rating</dt><dd>Punctuality {r.rating.punctuality ?? "—"} / 5 · Behaviour {r.rating.behaviour ?? "—"} / 5</dd></>}
             </dl>
+          </Card>
+
+          <Card title="Household Waste Photos" extra={<span className="small muted">{r.household_photos?.length || 0}</span>}>
+            {r.household_photos?.length ? (
+              <div className="row" style={{ gap: 12, flexWrap: "wrap" }}>
+                {r.household_photos.map((p) => (
+                  <div key={p.id} className="stack" style={{ gap: 4, width: 150 }}>
+                    <button type="button" onClick={() => setPreviewPhoto(p)} style={{ padding: 0, border: "1px solid var(--line)", borderRadius: 8, overflow: "hidden", background: "var(--bg)", cursor: "pointer", height: 112, display: "grid", placeItems: "center" }}>
+                      <AuthImage src={p.url} alt={`Waste photo ${p.id}`} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                    </button>
+                    <span className="small muted">{fmtWhen(p.created_at)}</span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="empty">No household waste photos uploaded for this request.</div>
+            )}
           </Card>
 
           {r.total_kg != null && <CollectedCard r={r} onSaved={reload} />}
@@ -133,6 +151,17 @@ export default function RequestDetail() {
           <p style={{ margin: 0 }}>The household is told on WhatsApp. This can't be undone.</p>
           <label className="field"><span>Reason</span><input id="cancel-reason" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Household asked to cancel" /></label>
           <div className="row"><button className="btn primary" onClick={cancel}>Cancel request</button><button className="btn" onClick={() => setCancelling(false)}>Keep it</button></div>
+        </Modal>
+      )}
+      {previewPhoto && (
+        <Modal title={`Household Waste Photo · ${r.code}`} onClose={() => setPreviewPhoto(null)}>
+          <div className="stack" style={{ gap: 10 }}>
+            <AuthImage src={previewPhoto.url} alt={`Waste photo ${previewPhoto.id}`} style={{ maxWidth: "100%", maxHeight: "70vh", objectFit: "contain", borderRadius: 8 }} />
+            <div className="row between small muted">
+              <span>Uploaded {fmtWhen(previewPhoto.created_at)}</span>
+              <span>{previewPhoto.mime} · {Math.round((previewPhoto.size || 0) / 1024)} KB</span>
+            </div>
+          </div>
         </Modal>
       )}
     </main>

@@ -35,7 +35,10 @@ def pickup_out(db: Session, r: Request, detail: bool = False) -> dict:
     note = db.scalar(select(Assignment.comment).where(Assignment.request_id == r.id).order_by(Assignment.id.desc())) or ""
     d = {
         "id": r.id, "code": r.code, "status": r.status, "step": S.step(r), "step_label": S.STEP_LABEL.get(S.step(r), r.status),
-        "household": {"name": name if live else name.split()[0], "phone": hh.phone if live else None, "language": hh.language},
+        "household": {"name": name if live else name.split()[0], "phone": hh.phone if live else None, "language": hh.language,
+                      "lat": hh.lat if live else None, "lng": hh.lng if live else None,
+                      "location_address": hh.location_address or "" if live else "",
+                      "location_verified_at": iso(hh.location_verified_at) if live else None},
         "zone": {"id": r.zone.id, "no": r.zone.no, "name": r.zone.name},
         "address": r.address if live else None, "lat": r.lat if live else None, "lng": r.lng if live else None,
         "materials": [i.material.name for i in r.items],

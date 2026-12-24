@@ -2,6 +2,7 @@ import { useState } from "react";
 import { NavLink, useParams } from "react-router-dom";
 import { api } from "../api.js";
 import { ago, can, Card, fmtWhen, Modal, Pill, ROLE, usePoll } from "../ui.jsx";
+import ZoneBoundaryManager from "../components/ZoneBoundaryManager.jsx";
 
 // Each tab belongs to a module; a user sees only the tabs their role allows.
 const TABS = [
@@ -11,9 +12,10 @@ const TABS = [
 ];
 
 /** Masters, users, roles, system settings and the message log. */
-export default function Settings() {
+export default function Settings({ user }) {
   const tabs = TABS.filter(([, , m]) => can(m));
   const { tab = tabs[0]?.[0] } = useParams();
+  const isSuperAdmin = user?.role === "superadmin";
   const pages = { zones: Zones, materials: Materials, users: Users, help: Help, roles: Roles, system: System, messages: Messages };
   const Page = tabs.some(([k]) => k === tab) ? pages[tab] : null;
   return (
@@ -24,7 +26,7 @@ export default function Settings() {
       <div className="chips">
         {tabs.map(([k, l]) => <NavLink key={k} to={`/settings/${k}`} className={() => `chip${k === tab ? " on" : ""}`}>{l}</NavLink>)}
       </div>
-      {Page ? <Page /> : <div className="empty">Your role can't open this page. Ask the super admin.</div>}
+      {Page ? <Page isSuperAdmin={isSuperAdmin} /> : <div className="empty">Your role can't open this page. Ask the super admin.</div>}
     </main>
   );
 }
@@ -43,21 +45,60 @@ function useSave(onDone) {
 
 // ---------------------------------------------------------------- zones
 
-function Zones() {
-  const [rows, reload] = usePoll(() => api("/zones"), 0);
+function Zones({ isSuperAdmin }) {
+  const [rows, reload, loadError] = usePoll(() => api("/zones"), 0);
   const [edit, setEdit] = useState(null);
+  const [manage, setManage] = useState(null); // { zoneId, tab }
   return (
-    <Card title="Zones" extra={<button className="btn primary sm" onClick={() => setEdit({ name: "", code: "", lat: "", lng: "" })}>Add zone</button>} tight>
+    <Card
+      title="Zones"
+      extra={isSuperAdmin ? (
+        <button className="btn primary sm" onClick={() => setEdit({ name: "", code: "", lat: "12.9716", lng: "77.5946" })}>
+          Add zone
+        </button>
+      ) : null}
+      tight
+    >
+      {loadError && <div className="card-body"><div className="error">{loadError}</div></div>}
       <div className="table-wrap"><table>
-        <thead><tr><th>Zone</th><th>Code</th><th>Map point</th><th className="num">Households</th><th className="num">Requests</th><th>Partners</th><th /></tr></thead>
+        <thead>
+          <tr>
+            <th>Zone</th><th>Code</th><th>Status</th><th>Published</th><th>Latest draft</th>
+            <th className="num">Households</th><th className="num">Requests</th><th>Partners</th><th />
+          </tr>
+        </thead>
         <tbody>{rows?.map((z) => (
-          <tr key={z.id}><td><b>Zone {z.no} · {z.name}</b></td><td>{z.code}</td><td className="small num">{z.lat.toFixed(4)}, {z.lng.toFixed(4)}</td>
-            <td className="num">{z.households}</td><td className="num">{z.requests}</td>
+          <tr key={z.id}>
+            <td><b>Zone {z.no} · {z.name}</b><div className="small muted">ID #{z.id}</div></td>
+            <td>{z.code}</td>
+            <td><Pill status={z.is_active ? "ok" : "warn"}>{z.is_active ? "Active" : "Draft only"}</Pill></td>
+            <td>{z.published_version_no ? `v${z.published_version_no}` : <span className="muted">None</span>}</td>
+            <td>{z.latest_draft_status ? <Pill status={z.latest_draft_status === "approved" ? "tag" : "warn"}>{z.latest_draft_status}</Pill> : <span className="muted">—</span>}</td>
+            <td className="num">{z.households}</td>
+            <td className="num">{z.requests}</td>
             <td>{z.partners.length ? z.partners.join(", ") : <span className="muted">None yet</span>}</td>
-            <td><button className="btn sm" onClick={() => setEdit(z)}>Edit</button></td></tr>
+            <td>
+              {isSuperAdmin && (
+                <div className="row" style={{ gap: 6, flexWrap: "nowrap" }}>
+                  <button className="btn sm" onClick={() => setManage({ zoneId: z.id, tab: "overview" })}>View</button>
+                  <button className="btn sm" onClick={() => setEdit(z)}>Edit</button>
+                  <button className="btn sm" onClick={() => setManage({ zoneId: z.id, tab: "draw" })}>Manage Boundaries</button>
+                  <button className="btn sm" onClick={() => setManage({ zoneId: z.id, tab: "history" })}>Version History</button>
+                </div>
+              )}
+            </td>
+          </tr>
         ))}</tbody>
       </table></div>
       {edit && <ZoneForm zone={edit} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); reload(); }} />}
+      {manage && (
+        <ZoneBoundaryManager
+          zoneId={manage.zoneId}
+          initialTab={manage.tab}
+          onClose={() => setManage(null)}
+          onChanged={reload}
+        />
+      )}
     </Card>
   );
 }

@@ -72,7 +72,9 @@ def request_out(r: Request, full_phone: bool = False) -> dict:
         "arrived_at": iso(r.arrived_at), "otp_sent": bool(r.otp_hash), "otp_tries": r.otp_tries or 0,
         "otp_locked": bool(r.otp_locked), "otp_ok": r.otp_ok_at is not None, "recorded_by": r.recorded_by or "",
         "household": {"id": hh.id, "code": hh.code, "name": hh.name or "Household",
-                      "phone": hh.phone if full_phone else S.mask_phone(hh.phone), "language": hh.language},
+                      "phone": hh.phone if full_phone else S.mask_phone(hh.phone), "language": hh.language,
+                      "lat": hh.lat, "lng": hh.lng, "location_address": hh.location_address or "",
+                      "location_accuracy": hh.location_accuracy, "location_verified_at": iso(hh.location_verified_at)},
         "zone": {"id": r.zone.id, "no": r.zone.no, "name": r.zone.name},
         "address": r.address, "lat": r.lat, "lng": r.lng,
         "materials": [i.material.name for i in r.items], "est_kg": r.est_kg,
@@ -478,6 +480,7 @@ def households(q: str = "", user: User = Depends(admin), db: Session = Depends(g
         a = db.scalar(select(func.count()).select_from(Answer).where(Answer.household_id == h.id)) or 0
         row = {"id": h.id, "code": h.code, "name": h.name or "New household", "phone": S.mask_phone(h.phone),
                "language": h.language, "age_band": h.age_band, "gender": h.gender,
+               "lat": h.lat, "lng": h.lng, "location_verified_at": iso(h.location_verified_at),
                "zone": h.zone.name if h.zone else "", "requests": n, "answers": a,
                "questions_ok": bool(h.consent_questions_at) and not h.questions_opted_out,
                "since": iso(h.created_at)}
@@ -492,6 +495,8 @@ def household(hid: int, user: User = Depends(admin), db: Session = Depends(get_d
     return {
         "id": h.id, "code": h.code, "name": h.name, "phone": S.mask_phone(h.phone), "language": h.language,
         "age_band": h.age_band, "gender": h.gender, "address": h.address, "zone": h.zone.name if h.zone else "", "zone_id": h.zone_id,
+        "lat": h.lat, "lng": h.lng, "location_address": h.location_address or "",
+        "location_accuracy": h.location_accuracy, "location_verified_at": iso(h.location_verified_at),
         "dwelling": h.dwelling, "consent_service_at": iso(h.consent_service_at),
         "consent_questions_at": iso(h.consent_questions_at), "questions_opted_out": h.questions_opted_out,
         "persona": S.persona(db, h),
@@ -1623,9 +1628,11 @@ from .reports import router as reports_router  # noqa: E402
 from .webhooks import router as webhooks_router  # noqa: E402
 from .routing import router as routing_router  # noqa: E402
 from .collector_api import router as collector_router  # noqa: E402
+from .location_api import router as location_router  # noqa: E402
 from .ops import router as ops_router  # noqa: E402
+from .zones_api import router as zones_router  # noqa: E402
 
-for _r in (masters_router, reports_router, webhooks_router, routing_router, collector_router, ops_router):
+for _r in (masters_router, reports_router, webhooks_router, routing_router, collector_router, ops_router, location_router, zones_router):
     app.include_router(_r)
 
 # Groups for /api/docs and the endpoint catalogue, by path. First match wins.

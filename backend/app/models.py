@@ -4,6 +4,7 @@ from datetime import date, datetime
 from sqlalchemy import (
     Boolean, Column, Date, DateTime, Float, ForeignKey, Integer, String, Table, Text, UniqueConstraint,
 )
+from sqlalchemy.dialects.mysql import LONGTEXT
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .db import Base
@@ -18,6 +19,47 @@ class Zone(Base):
     name: Mapped[str] = mapped_column(String(80))
     lat: Mapped[float] = mapped_column(Float)
     lng: Mapped[float] = mapped_column(Float)
+    published_version_id: Mapped[int | None] = mapped_column(
+        ForeignKey("zone_boundary_version.id", use_alter=True, name="fk_zone_published_version", ondelete="SET NULL"),
+        nullable=True,
+    )
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+
+    boundary_versions = relationship(
+        "ZoneBoundaryVersion",
+        back_populates="zone",
+        foreign_keys="ZoneBoundaryVersion.zone_id",
+        order_by="ZoneBoundaryVersion.version_no.desc()",
+    )
+    published_version = relationship(
+        "ZoneBoundaryVersion",
+        foreign_keys=[published_version_id],
+        post_update=True,
+    )
+
+
+class ZoneBoundaryVersion(Base):
+    """Versioned geographical boundary history (draft -> approved -> published -> archived) for a PRIDE Zone."""
+    __tablename__ = "zone_boundary_version"
+    __table_args__ = (UniqueConstraint("zone_id", "version_no", name="uq_zone_boundary_version"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    zone_id: Mapped[int] = mapped_column(ForeignKey("zone.id"), index=True)
+    version_no: Mapped[int] = mapped_column(Integer)
+    status: Mapped[str] = mapped_column(String(16), default="draft", index=True)  # draft | approved | published | archived
+    validation_geojson: Mapped[str] = mapped_column(Text().with_variant(LONGTEXT(), "mysql"))
+    display_geojson: Mapped[str] = mapped_column(Text().with_variant(LONGTEXT(), "mysql"))
+    ward_codes: Mapped[str] = mapped_column(Text, default="[]")
+    source_type: Mapped[str] = mapped_column(String(16), default="manual")  # manual | gis_wards | imported
+    lock_version: Mapped[int] = mapped_column(Integer, default=1)
+    created_by: Mapped[int | None] = mapped_column(ForeignKey("app_user.id"), nullable=True)
+    approved_by: Mapped[int | None] = mapped_column(ForeignKey("app_user.id"), nullable=True)
+    published_by: Mapped[int | None] = mapped_column(ForeignKey("app_user.id"), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime)
+    approved_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    published_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+    zone = relationship("Zone", back_populates="boundary_versions", foreign_keys=[zone_id])
 
 
 class Material(Base):
@@ -134,6 +176,9 @@ class Household(Base):
     address: Mapped[str] = mapped_column(String(255), default="")
     lat: Mapped[float | None] = mapped_column(Float(53), nullable=True)  # where it is, for road routes
     lng: Mapped[float | None] = mapped_column(Float(53), nullable=True)
+    location_address: Mapped[str] = mapped_column(String(255), default="")
+    location_accuracy: Mapped[float | None] = mapped_column(Float(53), nullable=True)
+    location_verified_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     zone_id: Mapped[int | None] = mapped_column(ForeignKey("zone.id"), nullable=True)
     dwelling: Mapped[str] = mapped_column(String(24), default="")  # apartment | independent house
     consent_service_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
@@ -232,6 +277,25 @@ class WebhookReceipt(Base):
     __tablename__ = "webhook_receipt"
     wa_message_id: Mapped[str] = mapped_column(String(128), primary_key=True)
     status: Mapped[str] = mapped_column(String(16), default="processing")  # processing | done | failed
+    created_at: Mapped[datetime] = mapped_column(DateTime)
+
+
+class LocationToken(Base):
+    """Single-use, expiring token for public household GPS location picker links.
+
+    Stores only the SHA-256 hex digest of the raw URL token so a database leak
+    cannot be replayed as a valid link.
+    """
+    __tablename__ = "location_token"
+    token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    household_id: Mapped[int] = mapped_column(ForeignKey("household.id"), index=True)
+    zone_id: Mapped[int | None] = mapped_column(ForeignKey("zone.id"), nullable=True, index=True)
+    boundary_version_id: Mapped[int | None] = mapped_column(
+        ForeignKey("zone_boundary_version.id"), nullable=True, index=True
+    )
+    purpose: Mapped[str] = mapped_column(String(32), default="pickup")
+    expires_at: Mapped[datetime] = mapped_column(DateTime, index=True)
+    used_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime)
 
 

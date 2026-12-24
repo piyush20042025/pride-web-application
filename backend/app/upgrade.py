@@ -71,6 +71,19 @@ NEW_COLUMNS["message"] = [
     ("media_url", "VARCHAR(255) NOT NULL DEFAULT ''"),
     ("wa_message_id", "VARCHAR(128) NOT NULL DEFAULT ''"),
 ]
+NEW_COLUMNS["household"] += [
+    ("location_address", "VARCHAR(255) NOT NULL DEFAULT ''"),
+    ("location_accuracy", "DOUBLE NULL"),
+    ("location_verified_at", "DATETIME NULL"),
+]
+NEW_COLUMNS["location_token"] = [
+    ("zone_id", "INTEGER NULL"),
+    ("boundary_version_id", "INTEGER NULL"),
+]
+NEW_COLUMNS["zone"] = [
+    ("published_version_id", "INTEGER NULL"),
+    ("is_active", "BOOLEAN NOT NULL DEFAULT 1"),
+]
 # Power users of the BBC Media Action team, added if missing: (user name, name, phone)
 POWER_USERS = [("meera", "Meera (BBC Media Action, programme team)", "+91 98800 10001"),
                ("arjun", "Arjun (BBC Media Action, central PMU)", "+91 98800 10002")]
@@ -110,6 +123,85 @@ QUERIES = [
 ]
 
 
+def _validate_geojson_geometry(geometry: dict | None) -> bool:
+    if not isinstance(geometry, dict):
+        return False
+    gtype = geometry.get("type")
+    coords = geometry.get("coordinates")
+    if gtype not in ("Polygon", "MultiPolygon") or not isinstance(coords, list) or not coords:
+        return False
+    polys = [coords] if gtype == "Polygon" else coords
+    for poly in polys:
+        if not isinstance(poly, list) or not poly:
+            return False
+        for ring in poly:
+            if not isinstance(ring, list) or len(ring) < 4 or ring[0] != ring[-1]:
+                return False
+            for pt in ring:
+                if not isinstance(pt, (list, tuple)) or len(pt) < 2:
+                    return False
+                lng, lat = pt[0], pt[1]
+                if not (isinstance(lng, (int, float)) and isinstance(lat, (int, float))):
+                    return False
+                if not (-180.0 <= lng <= 180.0 and -90.0 <= lat <= 90.0):
+                    return False
+    return True
+
+
+def seed_initial_zone_boundaries():
+    """Idempotently seed version 1 (published, imported) boundary records from the canonical GeoJSON files."""
+    from pathlib import Path
+    from .models import Zone, ZoneBoundaryVersion
+
+    data_dir = Path(__file__).resolve().parent / "data"
+    val_path = data_dir / "pride_zones.geojson"
+    disp_path = data_dir / "pride_zones_display.geojson"
+    if not val_path.exists() or not disp_path.exists():
+        return
+
+    val_fc = json.loads(val_path.read_text(encoding="utf-8"))
+    disp_fc = json.loads(disp_path.read_text(encoding="utf-8"))
+    val_by_id = {f.get("properties", {}).get("zone_id"): f for f in (val_fc.get("features") or [])}
+    disp_by_id = {f.get("properties", {}).get("zone_id"): f for f in (disp_fc.get("features") or [])}
+
+    with SessionLocal() as db:
+        now = S.now()
+        for z in db.scalars(select(Zone).order_by(Zone.id)):
+            vf = val_by_id.get(z.id)
+            df = disp_by_id.get(z.id)
+            if not vf or not df:
+                continue
+            if vf.get("properties", {}).get("code") != z.code or df.get("properties", {}).get("code") != z.code:
+                continue
+            if not (_validate_geojson_geometry(vf.get("geometry")) and _validate_geojson_geometry(df.get("geometry"))):
+                continue
+
+            v1 = db.scalar(
+                select(ZoneBoundaryVersion).where(
+                    ZoneBoundaryVersion.zone_id == z.id,
+                    ZoneBoundaryVersion.version_no == 1,
+                )
+            )
+            if v1 is None:
+                v1 = ZoneBoundaryVersion(
+                    zone_id=z.id,
+                    version_no=1,
+                    status="published",
+                    validation_geojson=json.dumps(vf, separators=(",", ":")),
+                    display_geojson=json.dumps(df, separators=(",", ":")),
+                    ward_codes=json.dumps(vf.get("properties", {}).get("wards") or []),
+                    source_type="imported",
+                    lock_version=1,
+                    created_at=now,
+                    published_at=now,
+                )
+                db.add(v1)
+                db.flush()
+            if z.published_version_id is None:
+                z.published_version_id = v1.id
+        db.commit()
+
+
 def ensure_columns():
     """Create missing tables, and add columns that were added to existing tables."""
     Base.metadata.create_all(engine)
@@ -120,9 +212,17 @@ def ensure_columns():
             for name, ddl in cols:
                 if name not in have:
                     conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {name} {ddl}"))
+        if engine.dialect.name != "sqlite":
+            fk_names = {fk.get("name") for fk in insp.get_foreign_keys("zone")}
+            if "fk_zone_published_version" not in fk_names:
+                conn.execute(text(
+                    "ALTER TABLE zone ADD CONSTRAINT fk_zone_published_version "
+                    "FOREIGN KEY (published_version_id) REFERENCES zone_boundary_version(id) ON DELETE SET NULL"
+                ))
         for table in OLD_TABLES:  # only held sign-in tokens; everyone signs in again
             if insp.has_table(table):
                 conn.execute(text(f"DROP TABLE {table}"))
+    seed_initial_zone_boundaries()
 
 
 def add_samples(db):

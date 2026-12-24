@@ -56,3 +56,13 @@ backend/storage/*
 # Routing data, OSM PBF extracts, Valhalla road graph tiles, and PMTiles basemaps
 routing/data/*
 !routing/data/.keep
+
+# ZIP archives
+*.zip
+
+# SQL database dumps
+*.sql
+
+# Runtime GIS uploads
+backend/app/data/gis_uploads/*
+!backend/app/data/gis_uploads/.keep

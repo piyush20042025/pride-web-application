@@ -172,8 +172,13 @@ def bot_say(db: Session, hh: Household, body: str, options: list[str] | None = N
 # ---------------------------------------------------------------- request lifecycle
 
 def next_code(db: Session, model, prefix: str, start: int) -> str:
-    n = db.scalar(select(func.count()).select_from(model)) or 0
-    return f"{prefix}{start + n}"
+    max_n = start - 1
+    for code in db.scalars(select(model.code)):
+        if code and code.startswith(prefix):
+            suffix = code[len(prefix):]
+            if suffix.isdigit():
+                max_n = max(max_n, int(suffix))
+    return f"{prefix}{max_n + 1}"
 
 
 def route_to_partner(db: Session, req: Request, partner_id: int, user) -> Routing:

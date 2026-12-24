@@ -22,9 +22,11 @@ Both directions follow the gateway's Postman collection and the real webhook sam
 Every send, and every error the gateway answers with, is written to backend/wa_outbound.log.
 """
 import base64
+import http.client
 import json
 import logging
 import os
+import threading
 import time
 import urllib.error
 import urllib.parse
@@ -192,16 +194,32 @@ def flow_message(to: str, body: str, flow: dict) -> dict:
             "interactive": {"type": "flow", "body": {"text": body}, "action": {"name": "flow", "parameters": params}}}
 
 
+_BAD_FLOWS: dict[str, float] = {}
+_HTTP_LOCAL = threading.local()
+
+
+def reset_http_timing() -> None:
+    _HTTP_LOCAL.gateway_ms = 0.0
+
+
+def get_http_timing_ms() -> float:
+    return float(getattr(_HTTP_LOCAL, "gateway_ms", 0.0))
+
+
 def _post(payload: dict) -> str:
-    req = urllib.request.Request(_env("WA_GATEWAY_URL"), data=json.dumps(payload).encode(), method="POST",
-                                 headers={"Content-Type": "application/json", "Accept": "application/json",
-                                          # some gateways sit behind a firewall that refuses Python's default User-Agent
-                                          "User-Agent": "Mozilla/5.0 (PRIDE backend)", **_headers()})
-    with urllib.request.urlopen(req, timeout=8) as r:
-        body = r.read(600).decode(errors="replace")
-        if '"error"' in body and '"messages"' not in body:  # the gateway says HTTP 200 even when Meta refused the message
-            raise RuntimeError(f"refused by WhatsApp: {body}")
-        return f"HTTP {r.status}  {body[:300]}"
+    t0 = time.perf_counter()
+    try:
+        req = urllib.request.Request(_env("WA_GATEWAY_URL"), data=json.dumps(payload).encode(), method="POST",
+                                     headers={"Content-Type": "application/json", "Accept": "application/json",
+                                              # some gateways sit behind a firewall that refuses Python's default User-Agent
+                                              "User-Agent": "Mozilla/5.0 (PRIDE backend)", **_headers()})
+        with urllib.request.urlopen(req, timeout=8) as r:
+            body = r.read(600).decode(errors="replace")
+            if '"error"' in body and '"messages"' not in body:  # the gateway says HTTP 200 even when Meta refused the message
+                raise RuntimeError(f"refused by WhatsApp: {body}")
+            return f"HTTP {r.status}  {body[:300]}"
+    finally:
+        _HTTP_LOCAL.gateway_ms = get_http_timing_ms() + (time.perf_counter() - t0) * 1000.0
 
 
 def push(phone: str, body: str, options: list[str] | None = None, list_button: str | None = None,
@@ -216,7 +234,9 @@ def push(phone: str, body: str, options: list[str] | None = None, list_button: s
     to = "91" + digits10(phone)
     attempts: list[tuple[str, dict]] = []
     inter = interactive_message(to, body, options, list_button) if options else None
-    if flow:  # the calendar first; the list of days (or plain text) is the fallback if the gateway refuses it
+    flow_id = str(flow.get("id") or "") if flow else ""
+    now_mono = time.monotonic()
+    if flow and _BAD_FLOWS.get(flow_id, 0.0) <= now_mono:
         attempts.append(("flow", flow_message(to, body, flow)))
     if inter:
         attempts.append((inter["interactive"]["type"], inter))
@@ -226,10 +246,14 @@ def push(phone: str, body: str, options: list[str] | None = None, list_button: s
             _note("wa_outbound.log", f"to {to}  [{kind}]  {_post(payload)}")
             return
         except urllib.error.HTTPError as e:  # the gateway answered with an error; its own words say why
-            why = e.read(600).decode(errors="replace")
+            why = e.read(600).decode(errors="replace") if getattr(e, "fp", None) else str(e)
             _note("wa_outbound.log", f"FAILED to {to}  [{kind}]  HTTP {e.code}  {why}")
             log.warning("WhatsApp send [%s] to %s failed: HTTP %s %s", kind, to, e.code, why[:200])
-        except Exception as e:  # network trouble
+        except Exception as e:  # network trouble or invalid flow_id
+            msg = str(e)
+            if kind == "flow" and flow_id and ("flow_id" in msg or "131009" in msg or "Flow rejected" in msg):
+                cooldown = int(_env("WA_FLOW_COOLDOWN_SEC") or "300")
+                _BAD_FLOWS[flow_id] = time.monotonic() + max(0, cooldown)
             _note("wa_outbound.log", f"FAILED to {to}  [{kind}]  {e}")
             log.warning("WhatsApp send [%s] to %s failed: %s", kind, to, e)
 

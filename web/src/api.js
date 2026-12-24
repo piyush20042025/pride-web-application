@@ -59,7 +59,13 @@ export async function api(path, { method = "GET", body } = {}) {
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.detail || "Something went wrong. Try again.");
+  if (!res.ok) {
+    const msg = typeof data.detail === "string" ? data.detail : data.detail?.message || "Something went wrong. Try again.";
+    const err = new Error(msg);
+    err.status = res.status;
+    err.detail = data.detail;
+    throw err;
+  }
   return data;
 }
 

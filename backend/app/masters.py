@@ -13,12 +13,12 @@ from sqlalchemy.orm import Session
 
 from . import media as M
 from . import services as S
-from .auth import ROLES, WEB_ROLES, admin, allowed, collector_user, current_user, partner_user, revoke_all, session_out, user_out
+from .auth import ROLES, WEB_ROLES, admin, allowed, collector_user, current_user, partner_user, revoke_all, session_out, superadmin, user_out
 from .db import get_db
 from .main import UPLOADS, abort404, collector_stats, iso, partner_out
 from .models import (
     Answer, AuthSession, Collector, HelpArticle, Household, LoginEvent, Material, Message, Partner, PersonaTrait,
-    Query, QueryReply, Request, RequestPhoto, User, Zone,
+    Query, QueryReply, Request, RequestPhoto, User, Zone, ZoneBoundaryVersion,
 )
 
 router = APIRouter(prefix="/api")
@@ -68,9 +68,22 @@ class ZoneIn(BaseModel):
 def zone_out(db: Session, z: Zone) -> dict:
     hh = db.scalar(select(func.count()).select_from(Household).where(Household.zone_id == z.id)) or 0
     req = db.scalar(select(func.count()).select_from(Request).where(Request.zone_id == z.id)) or 0
-    return {"id": z.id, "no": z.no, "code": z.code, "name": z.name, "lat": z.lat, "lng": z.lng,
-            "households": hh, "requests": req,
-            "partners": [p.name for p in db.scalars(select(Partner)) if z in p.zones]}
+    pv = db.get(ZoneBoundaryVersion, z.published_version_id) if z.published_version_id else None
+    draft = db.scalar(
+        select(ZoneBoundaryVersion)
+        .where(ZoneBoundaryVersion.zone_id == z.id, ZoneBoundaryVersion.status.in_(("draft", "approved")))
+        .order_by(ZoneBoundaryVersion.version_no.desc())
+    )
+    return {
+        "id": z.id, "no": z.no, "code": z.code, "name": z.name, "lat": z.lat, "lng": z.lng,
+        "is_active": bool(z.is_active),
+        "published_version_id": z.published_version_id,
+        "published_version_no": pv.version_no if pv else None,
+        "latest_draft_id": draft.id if draft else None,
+        "latest_draft_status": draft.status if draft else None,
+        "households": hh, "requests": req,
+        "partners": [p.name for p in db.scalars(select(Partner)) if z in p.zones],
+    }
 
 
 def apply_zone(db: Session, z: Zone, body: ZoneIn):
@@ -96,21 +109,21 @@ def zones(user: User = Depends(admin), db: Session = Depends(get_db)):
     return [zone_out(db, z) for z in db.scalars(select(Zone).order_by(Zone.no))]
 
 
-@router.post("/zones", tags=["Master data"], summary="Add a zone")
-def add_zone(body: ZoneIn, user: User = Depends(admin), db: Session = Depends(get_db)):
-    z = Zone(no=(db.scalar(select(func.max(Zone.no))) or 0) + 1)
+@router.post("/zones", tags=["Master data"], summary="Add a new draft zone (Super Admin only)")
+def add_zone(body: ZoneIn, user: User = Depends(superadmin), db: Session = Depends(get_db)):
+    z = Zone(no=(db.scalar(select(func.max(Zone.no))) or 0) + 1, is_active=False, published_version_id=None)
     apply_zone(db, z, body)
     db.add(z)
-    audit(db, user, f"Added zone {z.name}")
+    audit(db, user, f"Created draft zone {z.name} ({z.code})")
     db.commit()
     return zone_out(db, z)
 
 
-@router.put("/zones/{zid}", tags=["Master data"], summary="Rename a zone or move its map point")
-def edit_zone(zid: int, body: ZoneIn, user: User = Depends(admin), db: Session = Depends(get_db)):
+@router.put("/zones/{zid}", tags=["Master data"], summary="Update zone metadata (Super Admin only)")
+def edit_zone(zid: int, body: ZoneIn, user: User = Depends(superadmin), db: Session = Depends(get_db)):
     z = db.get(Zone, zid) or abort404()
     apply_zone(db, z, body)
-    audit(db, user, f"Edited zone {z.name}")
+    audit(db, user, f"Updated metadata for zone {z.name} ({z.code})")
     db.commit()
     return zone_out(db, z)
 

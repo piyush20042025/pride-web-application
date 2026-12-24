@@ -9,6 +9,16 @@ import { TimeLeft } from "./Requests.jsx";
 const CHANNEL = { whatsapp: "WhatsApp", app: "App notification" };
 const TO = { household: "the household", collector: "the collector", partner: "the agency" };
 
+function validCoord(lat, lng) {
+  return Number.isFinite(lat) && Number.isFinite(lng) && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180 && !(lat === 0 && lng === 0);
+}
+
+function resolvePickupCoords(r) {
+  if (validCoord(r?.lat, r?.lng)) return { lat: r.lat, lng: r.lng, source: "request" };
+  if (validCoord(r?.household?.lat, r?.household?.lng)) return { lat: r.household.lat, lng: r.household.lng, source: "household" };
+  return null;
+}
+
 export default function RequestDetail() {
   const { id } = useParams();
   const [r, reload] = usePoll(() => api(`/requests/${id}`), 6000, [id]);
@@ -94,6 +104,20 @@ export default function RequestDetail() {
             <dl className="facts">
               <dt>Household</dt><dd><Link to={`/households/${r.household.id}`}>{r.household.name}</Link> · {r.household.phone} · {r.household.language}</dd>
               <dt>Address</dt><dd>{r.address}<br /><span className="muted">Zone {r.zone.no} · {r.zone.name}</span></dd>
+              <dt>GPS location</dt>
+              <dd>
+                {(() => {
+                  const dest = resolvePickupCoords(r);
+                  if (!dest) return <span className="muted">Unavailable</span>;
+                  return (
+                    <>
+                      <span className="mono">{dest.lat.toFixed(6)}, {dest.lng.toFixed(6)}</span>
+                      {r.household?.location_verified_at && <span className="small muted"> · verified {fmtWhen(r.household.location_verified_at)}</span>}
+                      {r.household?.location_address && <div className="small muted">{r.household.location_address}</div>}
+                    </>
+                  );
+                })()}
+              </dd>
               <dt>Waste</dt><dd>{r.materials.join(", ")}, about {kg(r.est_kg)}</dd>
               <dt>Preferred time</dt><dd>{fmtWhen(r.preferred_at)}</dd>
               <dt>Photo from household</dt><dd>{r.household_photos?.length ? "Yes, sent on WhatsApp" : r.has_photo ? "Sent on WhatsApp (no image file saved)" : "No"}</dd>
@@ -103,6 +127,8 @@ export default function RequestDetail() {
               {r.rating && <><dt>Rating</dt><dd>Punctuality {r.rating.punctuality ?? "—"} / 5 · Behaviour {r.rating.behaviour ?? "—"} / 5</dd></>}
             </dl>
           </Card>
+
+          {!r.trip && <PickupLocationCard r={r} />}
 
           <Card title="Household Waste Photos" extra={<span className="small muted">{r.household_photos?.length || 0}</span>}>
             {r.household_photos?.length ? (
@@ -281,16 +307,45 @@ function Progress({ r, edit, onChanged }) {
   );
 }
 
+function PickupLocationCard({ r }) {
+  const dest = resolvePickupCoords(r);
+  const el = useRef(null);
+  const map = useRef(null);
+
+  useEffect(() => {
+    if (!dest || !el.current) return;
+    map.current = L.map(el.current, { scrollWheelZoom: false }).setView([dest.lat, dest.lng], 15);
+    addBasemap(map.current);
+    L.marker([dest.lat, dest.lng], { icon: dot("#e07b39", "H") })
+      .bindTooltip(`Household · ${r.address || r.household?.location_address || "Pickup location"}`)
+      .addTo(map.current);
+    const ro = new ResizeObserver(() => map.current?.invalidateSize());
+    ro.observe(el.current);
+    return () => { ro.disconnect(); map.current?.remove(); map.current = null; };
+  }, [dest?.lat, dest?.lng, r.address]);
+
+  return (
+    <Card title="Pickup Location Map" extra={dest && <span className="mono small muted">{dest.lat.toFixed(5)}, {dest.lng.toFixed(5)}</span>}>
+      {dest ? (
+        <div ref={el} className="map" />
+      ) : (
+        <div className="empty">Household GPS location is unavailable for this request.</div>
+      )}
+    </Card>
+  );
+}
+
 function TripMap({ r }) {
   const el = useRef(null);
   const map = useRef(null);
   const layer = useRef(null);
   const [route, setRoute] = useState(null);
   const t = r.trip;
+  const dest = resolvePickupCoords(r);
   const trailKey = `${t.id}:${t.trail.length}:${t.last_at}`;
 
   useEffect(() => {
-    map.current = L.map(el.current, { scrollWheelZoom: false }).setView([r.lat ?? 12.965, r.lng ?? 77.62], 14);
+    map.current = L.map(el.current, { scrollWheelZoom: false }).setView([dest?.lat ?? 12.965, dest?.lng ?? 77.62], 14);
     addBasemap(map.current);
     layer.current = L.layerGroup().addTo(map.current);
     const ro = new ResizeObserver(() => map.current?.invalidateSize());
@@ -298,7 +353,7 @@ function TripMap({ r }) {
     return () => { ro.disconnect(); map.current.remove(); map.current = null; };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (t.start && r.lat != null) roadRoute(t.start, [r.lat, r.lng], t.mode).then(setRoute);
+    if (t.start && dest) roadRoute(t.start, [dest.lat, dest.lng], t.mode).then(setRoute);
   }, [t.id]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!layer.current) return;
@@ -306,7 +361,7 @@ function TripMap({ r }) {
     const pts = [];
     if (route?.coords) { L.polyline(route.coords, { color: "#7c8aa0", weight: 4, opacity: 0.55, dashArray: "6 8" }).addTo(layer.current); pts.push(...route.coords); }
     if (t.trail.length > 1) { L.polyline(t.trail, { color: "#0f766e", weight: 5, opacity: 0.9 }).addTo(layer.current); pts.push(...t.trail); }
-    if (r.lat != null) { L.marker([r.lat, r.lng], { icon: dot("#e07b39", "H") }).bindTooltip(`Household · ${r.address}`).addTo(layer.current); pts.push([r.lat, r.lng]); }
+    if (dest) { L.marker([dest.lat, dest.lng], { icon: dot("#e07b39", "H") }).bindTooltip(`Household · ${r.address}`).addTo(layer.current); pts.push([dest.lat, dest.lng]); }
     if (t.start) L.circleMarker(t.start, { radius: 6, color: "#0b544e", fillColor: "#fff", fillOpacity: 1, weight: 3 }).bindTooltip("Journey started here").addTo(layer.current);
     if (r.collected_at_point) L.circleMarker(r.collected_at_point, { radius: 7, color: "#22774f", fillColor: "#2e9e6b", fillOpacity: 0.9, weight: 2 }).bindTooltip("Collection recorded here").addTo(layer.current);
     const now = t.last || t.start;

@@ -65,6 +65,25 @@ export function HouseholdDetail() {
           <PersonalPanel householdId={h.id} onSent={reload} />
         </Modal>
       )}
+      {!erased && (
+        <Card title="Saved GPS Location">
+          <dl className="facts">
+            <dt>Coordinates</dt>
+            <dd>
+              {Number.isFinite(h.lat) && Number.isFinite(h.lng) && !(h.lat === 0 && h.lng === 0)
+                ? <span className="mono">{h.lat.toFixed(6)}, {h.lng.toFixed(6)}</span>
+                : <span className="muted">Not verified yet</span>}
+              {h.location_accuracy != null && Number.isFinite(h.location_accuracy) && (
+                <span className="small muted"> · ±{Math.round(h.location_accuracy)} m</span>
+              )}
+            </dd>
+            <dt>Map address</dt>
+            <dd>{h.location_address || <span className="muted">—</span>}</dd>
+            <dt>Verified at</dt>
+            <dd>{h.location_verified_at ? fmtWhen(h.location_verified_at) : <span className="muted">Not verified yet</span>}</dd>
+          </dl>
+        </Card>
+      )}
       <div className="grid g2">
         <Card title="Persona" extra={<span className="small muted">Builds up with every set answered</span>}>
           {h.persona.map((t, i) => (

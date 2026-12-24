@@ -15,6 +15,7 @@ import { HouseholdDetail, Households } from "./pages/Households.jsx";
 import Questionnaires from "./pages/Questionnaires.jsx";
 import SetEditor from "./pages/SetEditor.jsx";
 import { WhatsAppPage } from "./pages/Demo.jsx";
+import LocationPicker from "./pages/LocationPicker.jsx";
 import LiveMap from "./pages/LiveMap.jsx";
 import Activity from "./pages/Activity.jsx";
 // Reports carries the chart library, so it loads only when opened.
@@ -38,6 +39,7 @@ export default function App() {
     <Routes>
       {/* Phone simulators work without signing in, so they can be opened on a phone during a demo. */}
       <Route path="/whatsapp" element={<WhatsAppPage />} />
+      <Route path="/location/:token" element={<LocationPicker />} />
       <Route path="/login" element={user ? <Navigate to="/" replace /> : <Login onLogin={setUser} />} />
       <Route path="/*" element={user ? <Shell user={user} onLogout={() => { signOut(); setUser(null); }} /> : <Navigate to="/login" replace />} />
     </Routes>
@@ -172,8 +174,8 @@ function Shell({ user, onLogout }) {
         <Route path="/documents" element={guard("documents", <Documents />)} />
         <Route path="/reports" element={guard("reports", <Suspense fallback={<main className="page"><div className="empty">Loading…</div></main>}><Reports /></Suspense>)} />
         <Route path="/activity" element={guard("activity", <Activity />)} />
-        <Route path="/settings" element={guard(SETTINGS, <Settings />)} />
-        <Route path="/settings/:tab" element={guard(SETTINGS, <Settings />)} />
+        <Route path="/settings" element={guard(SETTINGS, <Settings user={user} />)} />
+        <Route path="/settings/:tab" element={guard(SETTINGS, <Settings user={user} />)} />
         <Route path="*" element={<Navigate to={home} replace />} />
       </Routes>
       {account && <Account user={user} onClose={() => setAccount(false)} />}

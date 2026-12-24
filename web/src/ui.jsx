@@ -111,7 +111,7 @@ export function Kpi({ label, value, unit, sub, alert, to }) {
   );
 }
 
-export function Modal({ title, onClose, children }) {
+export function Modal({ title, onClose, children, wide = false }) {
   useEffect(() => {
     const k = (e) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", k);
@@ -119,7 +119,7 @@ export function Modal({ title, onClose, children }) {
   }, [onClose]);
   return (
     <div className="backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="modal" role="dialog" aria-label={title}>
+      <div className={`modal${wide ? " wide" : ""}`} role="dialog" aria-label={title}>
         <header className="card-head"><h3>{title}</h3><button className="btn sm" onClick={onClose}>Close</button></header>
         <div className="card-body">{children}</div>
       </div>

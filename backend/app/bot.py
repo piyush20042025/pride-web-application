@@ -4,12 +4,15 @@ Fixed menus, plus FAQ answers standing in for the AI. All wording is in i18n.py.
 """
 import json
 import os
+import unicodedata
 from datetime import date, datetime, timedelta
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from . import i18n as I
+from . import location_api
 from . import services as S
 from . import wa_gateway
 from .models import Event, Household, Material, Message, Request, RequestItem, RequestPhoto, Send, Zone
@@ -33,7 +36,12 @@ FAQ = [
 
 
 def say(db, hh, key, options_key=None, **kw):
-    button = I.t(hh.language, "menu_button") if options_key == "menu" else None  # the main menu list opens from a "Menu" button
+    if options_key == "menu":
+        button = I.t(hh.language, "menu_button")
+    elif options_key:
+        button = I.t(hh.language, "choose_button")
+    else:
+        button = None
     S.bot_say(db, hh, I.t(hh.language, key, **kw), I.opts(hh.language, options_key) if options_key else None,
               list_button=button)
 
@@ -64,10 +72,20 @@ def handle(db: Session, hh: Household, text: str, kind: str = "text", *,
         return otp_again(db, hh)
     if (low in ("0", "menu", "hi", "hello") or (not text.isdigit() and I.choose(text, "faq_more", hh.language) == "Menu")) \
             and hh.consent_service_at and state not in ("questions", "language", "change_language"):
-        return menu(db, hh, greet=low in ("hi", "hello"))
+        return menu(db, hh, greet=low in ("hi", "hello"), keep_pending=True)
+
+    if state not in ("start", "language", "change_language") and is_change_language(text):
+        if state == "menu" and data.get("pending_reg") in REG_STAGES:
+            data["resume_state"] = data["pending_reg"]
+        elif state == "menu" and data.get("pending_stage"):
+            data["resume_state"] = data["pending_stage"]
+        else:
+            data["resume_state"] = state
+        save(hh, "change_language", data)
+        return ask_language(db, hh, "change_language")
 
     # Allow attaching additional waste photos during an active booking before confirmation
-    if kind == "photo" and photo_id is not None and state in ("p_address", "p_address_text", "p_zone", "p_date", "p_time", "p_confirm"):
+    if kind == "photo" and photo_id is not None and state in ("p_location", "p_address", "p_address_text", "p_zone", "p_date", "p_time", "p_confirm"):
         ids = list(data.get("photo_ids") or [])
         if photo_id not in ids:
             ids.append(photo_id)
@@ -114,22 +132,111 @@ def first_name(hh):
     return (" " + hh.name.split()[0]) if hh.name else ""
 
 
-def menu(db: Session, hh: Household, greet: bool = False):
+REG_STAGES = ("consent", "name", "age", "gender", "q_consent", "guardian")
+
+
+def menu(db: Session, hh: Household, greet: bool = False, keep_pending: bool = False):
+    cur_state = hh.chat_state or "start"
+    cur_data = json.loads(hh.chat_data or "{}")
+    new_data: dict = {}
+    if keep_pending:
+        pending = cur_state if cur_state in REG_STAGES else cur_data.get("pending_reg")
+        if pending in REG_STAGES:
+            new_data["pending_reg"] = pending
+        elif cur_state == "p_location" or cur_data.get("pending_stage") == "p_location":
+            new_data = dict(cur_data)
+            new_data["pending_stage"] = "p_location"
     if greet:
         say(db, hh, "hello_back", name=first_name(hh))
     say(db, hh, "menu_ask", "menu")
-    save(hh, "menu", {})
+    save(hh, "menu", new_data)
     queued = db.scalar(select(Send).where(Send.household_id == hh.id, Send.status == "queued").order_by(Send.id))
     if queued:
         S.start_questions(db, hh, queued)
 
 
+def is_change_language(text: str) -> bool:
+    t = " ".join((text or "").strip().split()).lower()
+    if not t:
+        return False
+    labels = {I.OPTIONS["menu"][lang][6].lower() for lang in LANGS}
+    return t in labels or t == "change language"
+
+
+def resume_stage(db, hh, prev_state: str, data: dict):
+    """Resume the exact interrupted stage in hh.language after changing language."""
+    if prev_state == "consent":
+        say(db, hh, "consent_ask", "consent")
+        return save(hh, "consent", data)
+    if prev_state == "name":
+        say(db, hh, "name_ask")
+        return save(hh, "name", data)
+    if prev_state == "age":
+        say(db, hh, "age_ask", "ages")
+        return save(hh, "age", data)
+    if prev_state == "gender":
+        say(db, hh, "gender_ask", "genders")
+        return save(hh, "gender", data)
+    if prev_state == "q_consent":
+        say(db, hh, "q_consent_ask", "yesno")
+        return save(hh, "q_consent", data)
+    if prev_state == "guardian":
+        say(db, hh, "guardian_ask", "yesno")
+        return save(hh, "guardian", data)
+    if prev_state == "p_materials":
+        mats = list(db.scalars(select(Material).order_by(Material.id)))
+        S.bot_say(db, hh, I.t(hh.language, "mat_ask"), [I.material(hh.language, m.name) for m in mats],
+                  flow=material_flow_for(hh.language, mats))
+        return save(hh, "p_materials", data)
+    if prev_state == "p_qty" and data.get("queue"):
+        return next_qty(db, hh, data)
+    if prev_state == "p_drive":
+        say(db, hh, "too_little", "yesno")
+        return save(hh, "p_drive", data)
+    if prev_state == "p_photo":
+        say(db, hh, "photo_ask")
+        return save(hh, "p_photo", data)
+    if prev_state == "p_location":
+        if has_verified_location(hh) and not data.get("location_updated"):
+            say(db, hh, "location_saved_addr", "saved_location")
+            return save(hh, "p_location", data)
+        return send_location_link(db, hh, data, zone_id=data.get("zone_id"))
+    if prev_state == "p_address":
+        return ask_address(db, hh, data)
+    if prev_state == "p_address_text":
+        say(db, hh, "addr_ask")
+        return save(hh, "p_address_text", data)
+    if prev_state == "p_zone":
+        zones = list(db.scalars(select(Zone).order_by(Zone.no)))
+        S.bot_say(db, hh, I.t(hh.language, "area_ask"), [z.name for z in zones])
+        return save(hh, "p_zone", data)
+    if prev_state == "p_date":
+        return ask_date(db, hh, data)
+    if prev_state == "p_time" and data.get("date"):
+        return ask_time(db, hh, data)
+    if prev_state == "p_confirm" and data.get("slot"):
+        return show_summary(db, hh, data)
+    return menu(db, hh)
+
+
 def ask_language(db, hh, state="language"):
-    S.bot_say(db, hh, I.t("English", "lang_ask"), [I.LANG_LABELS[x] for x in LANGS])
+    S.bot_say(db, hh, I.t("English", "lang_ask"), [I.LANG_LABELS[x] for x in LANGS],
+              list_button=I.t(hh.language, "choose_button"))
     save(hh, state)
 
 
+LANG_ALIASES = {
+    "english": "English", "en": "English", "eng": "English",
+    "hindi": "Hindi", "hi": "Hindi", "hin": "Hindi", "हिंदी": "Hindi", "हिन्दी": "Hindi",
+    "kannada": "Kannada", "kn": "Kannada", "kan": "Kannada", "ಕನ್ನಡ": "Kannada",
+    "tamil": "Tamil", "ta": "Tamil", "tam": "Tamil", "தமிழ்": "Tamil",
+}
+
+
 def pick_language(text):
+    norm = unicodedata.normalize("NFC", " ".join((text or "").strip().split())).lower()
+    if norm in LANG_ALIASES:
+        return LANG_ALIASES[norm]
     return I.choose(text, (LANGS, [I.LANG_LABELS[x] for x in LANGS]), None)
 
 
@@ -156,7 +263,10 @@ def change_language(db, hh, text, data, kind):
         return ask_language(db, hh, "change_language")
     hh.language = c
     say(db, hh, "lang_changed")
-    menu(db, hh)
+    pending = data.pop("pending_reg", None)
+    pending_stage = data.pop("pending_stage", None)
+    prev = data.pop("resume_state", None) or (pending if pending in REG_STAGES else pending_stage or "menu")
+    resume_stage(db, hh, prev, data)
 
 
 def consent(db, hh, text, data, kind):
@@ -181,7 +291,7 @@ def name(db, hh, text, data, kind):
 
 
 def age(db, hh, text, data, kind):
-    c = I.choose(text, "ages", hh.language)
+    c = I.choose(text, "ages", hh.language) or I.choose((text or "").replace("-", "–"), "ages", hh.language)
     if not c:
         return say(db, hh, "tap_choice", "ages")
     hh.age_band = "" if c == "Prefer not to say" else c
@@ -444,12 +554,30 @@ def p_qty(db, hh, text, data, kind):
     save(hh, "p_photo", data)
 
 
+def has_verified_location(hh: Household) -> bool:
+    return hh.lat is not None and hh.lng is not None and hh.location_verified_at is not None
+
+
+def send_location_link(db: Session, hh: Household, data: dict, zone_id: int | None = None):
+    zid = zone_id if zone_id is not None else data.get("zone_id")
+    raw_token, _ = location_api.create_location_token(db, hh.id, purpose="pickup", zone_id=zid)
+    url = location_api.build_location_url(raw_token)
+    data["location_updated"] = True
+    say(db, hh, "location_ask", url=url)
+    save(hh, "p_location", data)
+
+
+def ask_zone_for_location(db: Session, hh: Household, data: dict):
+    zones = list(db.scalars(select(Zone).order_by(Zone.no)))
+    S.bot_say(db, hh, I.t(hh.language, "area_ask"), [z.name for z in zones])
+    save(hh, "p_zone", data)
+
+
 def ask_address(db, hh, data):
-    if hh.address:
+    if has_verified_location(hh) and hh.address and hh.zone_id:
         say(db, hh, "saved_addr", "saved_addr", address=hh.address)
         return save(hh, "p_address", data)
-    say(db, hh, "addr_ask")
-    save(hh, "p_address_text", data)
+    ask_zone_for_location(db, hh, data)
 
 
 def p_drive(db, hh, text, data, kind):
@@ -466,14 +594,35 @@ def p_address(db, hh, text, data, kind):
     if c == "Yes" and hh.zone_id:
         data.update(address=hh.address, zone_id=hh.zone_id)
         return ask_date(db, hh, data)
-    say(db, hh, "addr_ask")
-    save(hh, "p_address_text", data)
+    data["force_new_location"] = True
+    ask_zone_for_location(db, hh, data)
+
+
+def _wants_new_location_link(text: str) -> bool:
+    t = " ".join((text or "").strip().split()).lower()
+    return t in ("new link", "resend", "resend link", "send new link", "नया लिंक", "ಹೊಸ ಲಿಂಕ್", "புதிய இணைப்பு")
+
+
+def p_location(db, hh, text, data, kind):
+    if kind == "text":
+        choice = I.choose(text, "saved_location", hh.language)
+        if choice == "Use saved pin" and has_verified_location(hh):
+            say(db, hh, "addr_ask")
+            return save(hh, "p_address_text", data)
+        if choice == "Update location" or _wants_new_location_link(text):
+            return send_location_link(db, hh, data, zone_id=data.get("zone_id"))
+    say(db, hh, "location_pending")
+    save(hh, "p_location", data)
 
 
 def p_address_text(db, hh, text, data, kind):
     if len(text) < 8 or is_button_word(text) or kind != "text":
         return say(db, hh, "addr_retry")
     data["address"] = text
+    if data.get("zone_id"):
+        if not hh.address or data.get("location_updated"):
+            hh.address, hh.zone_id = text, data["zone_id"]
+        return ask_date(db, hh, data)
     zones = list(db.scalars(select(Zone).order_by(Zone.no)))
     S.bot_say(db, hh, I.t(hh.language, "area_ask"), [z.name for z in zones])
     save(hh, "p_zone", data)
@@ -486,9 +635,14 @@ def p_zone(db, hh, text, data, kind):
         return S.bot_say(db, hh, I.t(hh.language, "area_retry"), [z.name for z in zones])
     z = next(z for z in zones if z.name == c)
     data["zone_id"] = z.id
-    if not hh.address:
-        hh.address, hh.zone_id = data["address"], z.id
-    ask_date(db, hh, data)
+    if data.get("address"):
+        if not hh.address or data.get("location_updated"):
+            hh.address, hh.zone_id = data["address"], z.id
+        return ask_date(db, hh, data)
+    if has_verified_location(hh) and not data.get("force_new_location") and hh.zone_id == z.id:
+        say(db, hh, "location_saved_addr", "saved_location")
+        return save(hh, "p_location", data)
+    send_location_link(db, hh, data, zone_id=z.id)
 
 
 def pickup_days() -> list[date]:
@@ -630,6 +784,24 @@ def p_confirm(db, hh, text, data, kind):
         return menu(db, hh)
     if c != "Confirm":
         return say(db, hh, "tap_choice", "confirm")
+
+    # Idempotency guard: if a Request already exists for these photos/session, return it without creating a duplicate.
+    existing_req = db.get(Request, data["created_request_id"]) if data.get("created_request_id") else None
+    if not existing_req:
+        for pid in (data.get("photo_ids") or []):
+            rp = db.get(RequestPhoto, pid)
+            if rp is not None and rp.household_id == hh.id and rp.request_id is not None:
+                existing_req = db.get(Request, rp.request_id)
+                if existing_req:
+                    break
+    if existing_req:
+        msg_body = I.t(hh.language, "req_thanks", code=existing_req.code) + "\n\n" + I.t(hh.language, "type0")
+        S.bot_say(db, hh, msg_body, send_gateway=False)
+        save(hh, "menu", {})
+        db.commit()
+        wa_gateway.push(hh.phone, msg_body)
+        return
+
     # Mandatory photo enforcement: do not create a booking without at least one saved RequestPhoto
     valid_photos = [
         rp for pid in (data.get("photo_ids") or [])
@@ -639,24 +811,48 @@ def p_confirm(db, hh, text, data, kind):
         data["photo"] = False
         say(db, hh, "photo_ask")
         return save(hh, "p_photo", data)
-    req = Request(code=S.next_code(db, Request, "REQ-", 4501), household_id=hh.id, zone_id=data["zone_id"],
-                  address=data["address"], est_kg=data["est_kg"], preferred_at=datetime.fromisoformat(data["slot"]),
-                  has_photo=True, status="new", created_at=S.now(),
-                  lat=hh.lat if hh.zone_id == data["zone_id"] else None, lng=hh.lng if hh.zone_id == data["zone_id"] else None)
-    req.items = [RequestItem(material_id=m) for m in data["materials"]]
+
     qty = data.get("qty") or {}
+    note = ""
     if len(qty) > 1:  # several types: say how much of each
         names = {m.id: m.name for m in db.scalars(select(Material))}
-        req.note = "; ".join(f"{names[m]}: about {qty[str(m)]:g} kg" for m in data["materials"] if str(m) in qty)[:255]
-    db.add(req)
-    db.flush()
+        note = "; ".join(f"{names[m]}: about {qty[str(m)]:g} kg" for m in data["materials"] if str(m) in qty)[:255]
+
+    base_code = S.next_code(db, Request, "REQ-", 4501)
+    base_num = int(base_code.split("-")[-1])
+    req = None
+    for attempt in range(10):
+        code = f"REQ-{base_num + attempt}"
+        candidate = Request(
+            code=code, household_id=hh.id, zone_id=data["zone_id"],
+            address=data["address"], est_kg=data["est_kg"], preferred_at=datetime.fromisoformat(data["slot"]),
+            has_photo=True, status="new", created_at=S.now(), note=note,
+            lat=hh.lat if (hh.zone_id == data["zone_id"] or data.get("location_updated")) else None,
+            lng=hh.lng if (hh.zone_id == data["zone_id"] or data.get("location_updated")) else None,
+        )
+        candidate.items = [RequestItem(material_id=m) for m in data["materials"]]
+        try:
+            with db.begin_nested():
+                db.add(candidate)
+                db.flush()
+            req = candidate
+            break
+        except IntegrityError:
+            continue
+
+    if req is None:
+        raise RuntimeError("Could not allocate a unique pickup request code.")
+
     for rp in valid_photos:
         rp.request_id = req.id
     db.flush()
     db.refresh(req)
     S.log(db, req, hh.name or hh.phone, "Requested a pickup on WhatsApp", kind="Request", who="household")
-    S.bot_say(db, hh, I.t(hh.language, "req_thanks", code=req.code) + "\n\n" + I.t(hh.language, "type0"))
+    msg_body = I.t(hh.language, "req_thanks", code=req.code) + "\n\n" + I.t(hh.language, "type0")
+    S.bot_say(db, hh, msg_body, send_gateway=False)
     save(hh, "menu", {})
+    db.commit()
+    wa_gateway.push(hh.phone, msg_body)
 
 
 def rating(text, lang):
@@ -697,7 +893,7 @@ def questions(db, hh, text, data, kind):
 STEPS = {
     "start": start, "language": language, "change_language": change_language, "consent": consent, "name": name,
     "age": age, "gender": gender, "q_consent": q_consent, "guardian": guardian, "menu": menu_choice, "ask": ask,
-    "p_materials": p_materials, "p_qty": p_qty, "p_drive": p_drive, "p_address": p_address,
+    "p_materials": p_materials, "p_qty": p_qty, "p_drive": p_drive, "p_location": p_location, "p_address": p_address,
     "p_address_text": p_address_text, "p_zone": p_zone, "p_date": p_date, "p_time": p_time, "p_photo": p_photo,
     "p_confirm": p_confirm, "rate_punctuality": rate_punctuality, "rate_behaviour": rate_behaviour,
     "questions": questions,

@@ -290,24 +290,60 @@ def validate_coordinates(
     return round(lat_f, 7), round(lng_f, 7), round(acc_f, 2) if acc_f is not None else None
 
 
-@router.get("/boundaries")
-def get_zone_boundaries(db: Session = Depends(get_db)):
-    """Return the active published WGS84 GeoJSON FeatureCollection (DB first, static fallback)."""
-    features = []
+def _eligible_published_validation_features(db: Session) -> list[dict]:
+    """Return validation GeoJSON features for all active zones with a published boundary."""
+    features: list[dict] = []
+    has_version_rows = False
     if hasattr(db, "scalars"):
+        has_version_rows = db.scalar(select(ZoneBoundaryVersion.id).limit(1)) is not None
         for z in db.scalars(select(Zone).where(Zone.is_active == True).order_by(Zone.no)):  # noqa: E712
             if not z.published_version_id:
                 continue
             bv = db.get(ZoneBoundaryVersion, z.published_version_id)
-            if not bv:
+            if not bv or bv.status != "published":
                 continue
             try:
-                features.append(json.loads(bv.validation_geojson))
+                feat = json.loads(bv.validation_geojson)
             except ValueError:
                 continue
-    if features:
+            if isinstance(feat, dict):
+                features.append(feat)
+    if features or has_version_rows:
+        return features
+    return list(load_zone_boundaries().get("features") or [])
+
+
+@router.get("/boundaries")
+def get_zone_boundaries(db: Session = Depends(get_db)):
+    """Return active published WGS84 display GeoJSON FeatureCollection (DB first, static fallback)."""
+    features = []
+    has_version_rows = False
+    if hasattr(db, "scalars"):
+        has_version_rows = db.scalar(select(ZoneBoundaryVersion.id).limit(1)) is not None
+        for z in db.scalars(select(Zone).where(Zone.is_active == True).order_by(Zone.no)):  # noqa: E712
+            if not z.published_version_id:
+                continue
+            bv = db.get(ZoneBoundaryVersion, z.published_version_id)
+            if not bv or bv.status != "published":
+                continue
+            raw_geo = bv.display_geojson or bv.validation_geojson
+            try:
+                feat = json.loads(raw_geo)
+            except ValueError:
+                continue
+            if isinstance(feat, dict):
+                props = dict(feat.get("properties") or {})
+                props.setdefault("zone_id", z.id)
+                props.setdefault("zone_no", z.no)
+                props.setdefault("code", z.code)
+                props.setdefault("name", z.name)
+                props["published_version_id"] = bv.id
+                props["version_no"] = bv.version_no
+                feat["properties"] = props
+                features.append(feat)
+    if features or has_version_rows:
         return {"type": "FeatureCollection", "crs": "EPSG:4326", "features": features}
-    return load_zone_boundaries()
+    return load_zone_display_boundaries()
 
 
 @router.get("/{token}")
@@ -403,6 +439,16 @@ def submit_location(token: str, body: LocationSubmit, db: Session = Depends(get_
                     f"Selected location is outside the {zone_name} service area boundary.",
                 )
             polygon_warning = f"Selected location is outside the provisional {zone_name} boundary."
+    elif mode in ("enforce", "warn"):
+        eligible = _eligible_published_validation_features(db)
+        if not eligible:
+            if mode == "enforce":
+                raise HTTPException(422, "No active service area boundaries are available to validate this location.")
+            polygon_warning = "No active service area boundaries are available to validate this location."
+        elif not any(point_in_geometry(lng_f, lat_f, feat.get("geometry")) for feat in eligible):
+            if mode == "enforce":
+                raise HTTPException(422, "Selected location is outside all active PRIDE service area boundaries.")
+            polygon_warning = "Selected location is outside all active PRIDE service area boundaries."
 
     try:
         res = db.execute(

@@ -70,9 +70,11 @@ export default function LocationPicker() {
   const [errorMsg, setErrorMsg] = useState("");
   const [whatsappUrl, setWhatsappUrl] = useState("https://wa.me/");
   const [provider, setProvider] = useState(GMAPS_KEY ? "google" : "leaflet");
+  const [publishedBoundaries, setPublishedBoundaries] = useState(null);
+  const [boundariesState, setBoundariesState] = useState("loading"); // loading | ready | empty | error
 
   const mapHostRef = useRef(null);
-  const leafletRef = useRef({ map: null, marker: null, satLayer: null, lblLayer: null, streetLayer: null });
+  const leafletRef = useRef({ map: null, marker: null, satLayer: null, lblLayer: null, streetLayer: null, refGroup: null });
   const googleRef = useRef({ map: null, marker: null, geocoder: null });
   const submittedRef = useRef(false);
   const lastValidRef = useRef(BENGALURU_CENTER);
@@ -127,6 +129,30 @@ export default function LocationPicker() {
         }
       });
 
+    return () => {
+      cancelled = true;
+    };
+  }, [token]);
+
+  // 1b. Fetch active published boundaries (display_geojson) for map visualization
+  useEffect(() => {
+    let cancelled = false;
+    setBoundariesState("loading");
+    fetch(`${API_BASE}/location/boundaries`)
+      .then(async (res) => {
+        if (!res.ok) throw new Error("Unable to load published service boundaries.");
+        const fc = await res.json();
+        if (cancelled) return;
+        const feats = Array.isArray(fc?.features) ? fc.features : [];
+        setPublishedBoundaries({ type: "FeatureCollection", features: feats });
+        setBoundariesState(feats.length ? "ready" : "empty");
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setPublishedBoundaries(null);
+          setBoundariesState("error");
+        }
+      });
     return () => {
       cancelled = true;
     };
@@ -238,6 +264,7 @@ export default function LocationPicker() {
         }
       }
 
+      const refGroup = L.layerGroup().addTo(map);
       const marker = L.marker([coords.lat, coords.lng], { draggable: true, icon: pinIcon }).addTo(map);
       marker.on("drag", () => {
         const p = marker.getLatLng();
@@ -256,7 +283,7 @@ export default function LocationPicker() {
         applySelection(ev.latlng.lat, ev.latlng.lng, null);
       });
 
-      leafletRef.current = { map, marker, satLayer, lblLayer, streetLayer };
+      leafletRef.current = { map, marker, satLayer, lblLayer, streetLayer, refGroup };
       reverseGeocodeLeaflet(coords.lat, coords.lng).then((addr) => {
         if (!disposed && addr) setAddress((prev) => prev || addr);
       });
@@ -300,11 +327,41 @@ export default function LocationPicker() {
       disposed = true;
       if (leafletRef.current.map) {
         leafletRef.current.map.remove();
-        leafletRef.current = { map: null, marker: null, satLayer: null, lblLayer: null, streetLayer: null };
+        leafletRef.current = { map: null, marker: null, satLayer: null, lblLayer: null, streetLayer: null, refGroup: null };
       }
       googleRef.current = { map: null, marker: null, geocoder: null };
     };
   }, [phase]);
+
+  // 2b. Render other active published boundaries from GET /api/location/boundaries (never overriding pinned token zone)
+  useEffect(() => {
+    if (phase !== "ready") return;
+    const feats = publishedBoundaries?.features || [];
+    const pinnedZoneId = config?.zone?.id;
+    const otherFeats = feats.filter((f) => f?.geometry && f?.properties?.zone_id !== pinnedZoneId);
+
+    if (provider === "leaflet" && leafletRef.current.map && leafletRef.current.refGroup) {
+      const { map, refGroup } = leafletRef.current;
+      refGroup.clearLayers();
+      if (otherFeats.length) {
+        const refLayer = L.geoJSON(
+          { type: "FeatureCollection", features: otherFeats },
+          {
+            interactive: false,
+            style: pinnedZoneId
+              ? { color: "#4a5a6a", weight: 1.5, dashArray: "5 4", fillColor: "#8496a6", fillOpacity: 0.04 }
+              : { color: "#0f766e", weight: 2.5, fillColor: "#14b8a6", fillOpacity: 0.1 },
+          }
+        ).addTo(refGroup);
+        if (!pinnedZoneId) {
+          const b = refLayer.getBounds();
+          if (b.isValid()) map.fitBounds(b, { padding: [24, 24], maxZoom: 14 });
+        }
+      }
+    } else if (provider === "google" && googleRef.current.map && otherFeats.length && !pinnedZoneId) {
+      googleRef.current.map.data.addGeoJson({ type: "FeatureCollection", features: otherFeats });
+    }
+  }, [phase, provider, publishedBoundaries, config?.zone?.id]);
 
   // 3. Switch between Road Map and Satellite/Hybrid
   useEffect(() => {
@@ -524,6 +581,15 @@ export default function LocationPicker() {
 
             {statusMsg && <div className="loc-banner ok">{statusMsg}</div>}
             {errorMsg && <div className="loc-banner err">{errorMsg}</div>}
+            {!config?.zone && boundariesState === "loading" && (
+              <p className="loc-hint">Loading published service boundaries…</p>
+            )}
+            {!config?.zone && boundariesState === "empty" && (
+              <p className="loc-hint">No active service area boundaries are currently published.</p>
+            )}
+            {boundariesState === "error" && !config?.zone && (
+              <div className="loc-banner err">Could not load published service boundaries.</div>
+            )}
 
             <button
               type="button"

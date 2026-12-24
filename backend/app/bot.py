@@ -568,7 +568,7 @@ def send_location_link(db: Session, hh: Household, data: dict, zone_id: int | No
 
 
 def ask_zone_for_location(db: Session, hh: Household, data: dict):
-    zones = list(db.scalars(select(Zone).order_by(Zone.no)))
+    zones = list(db.scalars(select(Zone).where(Zone.is_active == True).order_by(Zone.no)))  # noqa: E712
     S.bot_say(db, hh, I.t(hh.language, "area_ask"), [z.name for z in zones])
     save(hh, "p_zone", data)
 
@@ -623,13 +623,13 @@ def p_address_text(db, hh, text, data, kind):
         if not hh.address or data.get("location_updated"):
             hh.address, hh.zone_id = text, data["zone_id"]
         return ask_date(db, hh, data)
-    zones = list(db.scalars(select(Zone).order_by(Zone.no)))
+    zones = list(db.scalars(select(Zone).where(Zone.is_active == True).order_by(Zone.no)))  # noqa: E712
     S.bot_say(db, hh, I.t(hh.language, "area_ask"), [z.name for z in zones])
     save(hh, "p_zone", data)
 
 
 def p_zone(db, hh, text, data, kind):
-    zones = list(db.scalars(select(Zone).order_by(Zone.no)))
+    zones = list(db.scalars(select(Zone).where(Zone.is_active == True).order_by(Zone.no)))  # noqa: E712
     c = S.pick_option(text, [z.name for z in zones])
     if not c:
         return S.bot_say(db, hh, I.t(hh.language, "area_retry"), [z.name for z in zones])
